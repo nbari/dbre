@@ -1,6 +1,7 @@
 +++
 title = "Extensions"
-weight = 7
+weight = 4
+aliases = ["/postgresql/extensions/"]
 +++
 
 ## Available extensions

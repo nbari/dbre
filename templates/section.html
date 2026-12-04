@@ -1,0 +1,43 @@
+{% extends "index.html" %}
+{% block title %}{{ section.title }} — {{ config.title }}{% endblock title %}
+
+{% block content %}
+    {% if section.word_count > 0 -%}
+        {{ section.content | safe }}
+    {% else -%}
+        <header class="page-header">
+            <span class="page-eyebrow">Section</span>
+            <h1 class="page-title">{{ section.title }}</h1>
+        </header>
+
+        {% if section.subsections -%}
+            {% for subsec in section.subsections -%}
+                {% set sec_ = get_section(path=subsec) -%}
+                <h2 class="section-group-heading"><a href="{{ sec_.permalink | safe }}">{{ sec_.title }}</a></h2>
+                {% if sec_.pages -%}
+                    <div class="section-grid">
+                        {% for p_item in sec_.pages -%}
+                            <a class="section-card" href="{{ p_item.permalink | safe }}">
+                                <span class="section-card-title">{{ p_item.title }}</span>
+                                <span class="section-card-arrow">→</span>
+                            </a>
+                        {% endfor -%}
+                    </div>
+                {% endif -%}
+            {% endfor -%}
+        {% endif -%}
+
+        {% if section.pages -%}
+            <div class="section-grid">
+                {% for p_item in section.pages -%}
+                    <a class="section-card" href="{{ p_item.permalink | safe }}">
+                        <span class="section-card-title">{{ p_item.title }}</span>
+                        <span class="section-card-arrow">→</span>
+                    </a>
+                {% endfor -%}
+            </div>
+        {% elif not section.subsections -%}
+            <p>No pages in this section yet.</p>
+        {% endif -%}
+    {% endif -%}
+{% endblock content %}

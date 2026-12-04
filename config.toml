@@ -8,7 +8,7 @@ compile_sass = true
 generate_feeds = true
 
 title = "DBRE.xyz"
-description = "ssss"
+description = "Database Reliability Engineering (DBRE) guides, runbooks, and best practices."
 
 taxonomies = [
     {name = "tags", rss = true},
@@ -16,7 +16,7 @@ taxonomies = [
 
 [markdown]
 highlight_code = true
-highligth_theme = "base16-ocean-dark"
+highlight_theme = "base16-ocean-dark"
 
 [extra]
 logo = "logo.svg"

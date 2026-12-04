@@ -1,6 +1,7 @@
 +++
 title = "Point-In-Time Recovery"
 weight = 1
+aliases = ["/postgresql/pitr/"]
 +++
 
 Point-In-Time Recovery (PITR) in PostgreSQL together with

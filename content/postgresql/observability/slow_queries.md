@@ -1,6 +1,7 @@
 +++
-title = "slow queries"
-weight = 4
+title = "Slow Queries"
+weight = 3
+aliases = ["/postgresql/slow-queries/"]
 +++
 
 To log all slow queries add to your config `postgresql.conf`:

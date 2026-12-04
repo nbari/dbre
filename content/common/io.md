@@ -126,7 +126,7 @@ rm -f pg_testfile pg_waltest pg_tempfile
 
 ### fio output example
 
-```plaintext
+```
 fio --name=postgres-rw \
     --ioengine=libaio \
     --rw=randrw \

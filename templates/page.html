@@ -1,0 +1,73 @@
+{% extends "index.html" %}
+{% block title %}{{ page.title }} — {{ config.title }}{% endblock title %}
+
+{% block content %}
+    {% set_global _parent = false -%}
+    {% if page.ancestors -%}
+        {% set_global _parent = get_section(path=page.ancestors | last) -%}
+    {% endif -%}
+
+    <header class="page-header">
+        {% if page.ancestors -%}
+            <div class="page-breadcrumbs">
+                {% for anc_path in page.ancestors -%}
+                    {% set anc = get_section(path=anc_path) -%}
+                    {% if anc.title != "index" -%}
+                        <a class="page-eyebrow" href="{{ anc.permalink | safe }}">{{ anc.title }}</a>
+                        {% if not loop.last -%}<span class="breadcrumb-sep">/</span>{% endif -%}
+                    {% endif -%}
+                {% endfor -%}
+            </div>
+        {% endif -%}
+        <h1 class="page-title">{{ page.title }}</h1>
+    </header>
+
+    <div class="page-body">
+        {{ page.content | safe }}
+    </div>
+
+    {% if _parent and _parent.pages -%}
+        {% set_global prev_page = false -%}
+        {% set_global next_page = false -%}
+        {% set_global found_current = false -%}
+        {% for p_item in _parent.pages -%}
+            {% if found_current and not next_page -%}
+                {% set_global next_page = p_item -%}
+            {% endif -%}
+            {% if p_item.path == page.path -%}
+                {% set_global found_current = true -%}
+            {% elif not found_current -%}
+                {% set_global prev_page = p_item -%}
+            {% endif -%}
+        {% endfor -%}
+
+        <footer class="page-footer">
+            <div class="page-meta-row">
+                <a class="edit-link" href="https://github.com/nbari/dbre/edit/main/content/{{ page.relative_path | safe }}" target="_blank" rel="noopener noreferrer">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                    <span>Edit this page on GitHub</span>
+                </a>
+            </div>
+
+            {% if prev_page or next_page -%}
+            <nav class="page-pagination" aria-label="Page navigation">
+                {% if prev_page -%}
+                    <a class="pagination-card pagination-prev" href="{{ prev_page.permalink | safe }}">
+                        <span class="pagination-label">← Previous</span>
+                        <span class="pagination-title">{{ prev_page.title }}</span>
+                    </a>
+                {% else -%}
+                    <div></div>
+                {% endif -%}
+
+                {% if next_page -%}
+                    <a class="pagination-card pagination-next" href="{{ next_page.permalink | safe }}">
+                        <span class="pagination-label">Next →</span>
+                        <span class="pagination-title">{{ next_page.title }}</span>
+                    </a>
+                {% endif -%}
+            </nav>
+            {% endif -%}
+        </footer>
+    {% endif -%}
+{% endblock content %}

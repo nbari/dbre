@@ -1,6 +1,7 @@
 +++
 title = ".psqlrc"
 weight = 5
+aliases = ["/postgresql/psqlrc/"]
 +++
 
 `psql` can be customized by using a `.psqlrc` file, for example

@@ -1,0 +1,234 @@
+<div class="wal-demo" id="mvcc-demo" data-step="0">
+  <div class="wal-demo-top">
+    <div class="wal-demo-title">
+      <span class="wal-demo-badge">Interactive</span>
+      <span>How PostgreSQL MVCC Works</span>
+    </div>
+    <div class="wal-demo-controls">
+      <button type="button" class="wal-btn" data-action="prev">← Prev</button>
+      <button type="button" class="wal-btn wal-btn-primary" data-action="play">▶ Play</button>
+      <button type="button" class="wal-btn" data-action="next">Next →</button>
+      <button type="button" class="wal-btn" data-action="reset">Reset</button>
+    </div>
+  </div>
+
+  <div class="wal-steps-bar" role="tablist" aria-label="MVCC steps">
+    <button type="button" class="wal-step-pill is-active" data-goto="0">1. Initial Row</button>
+    <button type="button" class="wal-step-pill" data-goto="1">2. TX B Updates</button>
+    <button type="button" class="wal-step-pill" data-goto="2">3. TX A Reads</button>
+    <button type="button" class="wal-step-pill" data-goto="3">4. TX B Commits</button>
+    <button type="button" class="wal-step-pill" data-goto="4">5. Dead Tuple</button>
+  </div>
+
+  <div class="wal-stage">
+    <svg class="wal-svg" viewBox="0 0 760 300" role="img" aria-label="PostgreSQL MVCC tuple versioning diagram">
+      <defs>
+        <marker id="mvcc-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" />
+        </marker>
+      </defs>
+
+      <!-- Heap Page Zone -->
+      <rect class="wal-zone" x="260" y="18" width="480" height="264" rx="10" />
+      <text class="wal-zone-label" x="276" y="38">HEAP PAGE (accounts · Page 0)</text>
+
+      <!-- Edges -->
+      <path class="wal-edge" data-edge="txa-v1" d="M 212 88 L 288 98" marker-end="url(#mvcc-arrow)" />
+      <path class="wal-edge" data-edge="txb-v1" d="M 212 204 L 288 122" marker-end="url(#mvcc-arrow)" />
+      <path class="wal-edge" data-edge="txb-v2" d="M 212 216 L 288 216" marker-end="url(#mvcc-arrow)" />
+      <path class="wal-edge" data-edge="txa-v2" d="M 212 102 L 288 198" marker-end="url(#mvcc-arrow)" />
+
+      <!-- TX A (Reader) -->
+      <g class="wal-node" data-node="txa">
+        <rect x="20" y="48" width="190" height="82" rx="9" />
+        <text class="wal-node-title" x="115" y="74">TX A (Reader)</text>
+        <text class="wal-node-sub" data-status="txa" x="115" y="96">idle</text>
+        <text class="wal-node-meta" data-meta="txa" x="115" y="114">snapshot: none</text>
+      </g>
+
+      <!-- TX B (Writer) -->
+      <g class="wal-node" data-node="txb">
+        <rect x="20" y="172" width="190" height="82" rx="9" />
+        <text class="wal-node-title" x="115" y="198">TX B (Writer)</text>
+        <text class="wal-node-sub" data-status="txb" x="115" y="220">idle</text>
+        <text class="wal-node-meta" data-meta="txb" x="115" y="238">txid: 101</text>
+      </g>
+
+      <!-- Tuple v1 -->
+      <g class="wal-node" data-node="v1">
+        <rect x="292" y="56" width="424" height="86" rx="9" />
+        <text class="wal-node-title" x="504" y="82">Tuple v1 · ctid (0,1) · id=1, balance=1000</text>
+        <text class="wal-node-sub" data-status="v1" x="504" y="104">xmin = 100  |  xmax = 0</text>
+        <text class="wal-node-meta" data-meta="v1" x="504" y="124">LIVE · visible to all</text>
+      </g>
+
+      <!-- Tuple v2 -->
+      <g class="wal-node" data-node="v2">
+        <rect x="292" y="174" width="424" height="86" rx="9" />
+        <text class="wal-node-title" x="504" y="200">Tuple v2 · ctid (0,2) · id=1, balance=900</text>
+        <text class="wal-node-sub" data-status="v2" x="504" y="222">(not created yet)</text>
+        <text class="wal-node-meta" data-meta="v2" x="504" y="242">empty slot</text>
+      </g>
+    </svg>
+  </div>
+
+  <div class="wal-inspector">
+    <div class="wal-explain">
+      <div class="wal-explain-step" data-explain-step></div>
+      <p class="wal-explain-text" data-explain-text></p>
+    </div>
+    <div class="wal-trace">
+      <div class="wal-trace-header">Snapshot &amp; Visibility</div>
+      <pre class="wal-trace-code" data-trace-code></pre>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var root = document.getElementById("mvcc-demo");
+  if (!root) return;
+
+  var steps = [
+    {
+      label: "Step 1 of 5 · Single committed tuple on disk",
+      text: "Row id=1 was inserted by committed TX 100. Its xmin is 100 and xmax is 0, so new snapshots see balance=1000.",
+      trace: "Tuple v1 (0,1):\n  xmin=100 (COMMITTED), xmax=0\n  balance=1000 -> VISIBLE to new snapshots",
+      activeNodes: ["v1"],
+      dangerNodes: [],
+      activeEdges: [],
+      status: {
+        txa: ["idle", "snapshot: none"],
+        txb: ["idle", "ready"],
+        v1: ["xmin = 100  |  xmax = 0", "LIVE · visible to all"],
+        v2: ["(empty slot)", "not created yet"]
+      }
+    },
+    {
+      label: "Step 2 of 5 · TX B runs UPDATE (creates new tuple v2)",
+      text: "PostgreSQL never overwrites rows in place. TX B (txid=101) stamps xmax=101 on v1 and appends a brand new tuple v2 with xmin=101 and balance=900 — still uncommitted.",
+      trace: "TX B (txid=101)> BEGIN;\nTX B (txid=101)> UPDATE accounts SET balance=900 WHERE id=1;\n\nv1: xmin=100, xmax=101 (uncommitted)\nv2: xmin=101 (uncommitted), xmax=0",
+      activeNodes: ["txb", "v1", "v2"],
+      dangerNodes: [],
+      activeEdges: ["txb-v1", "txb-v2"],
+      status: {
+        txa: ["idle", "snapshot: none"],
+        txb: ["UPDATE balance=900", "txid 101 · UNCOMMITTED"],
+        v1: ["xmin = 100  |  xmax = 101", "old version (locked by 101)"],
+        v2: ["xmin = 101  |  xmax = 0", "NEW · uncommitted"]
+      }
+    },
+    {
+      label: "Step 3 of 5 · Concurrent plain SELECT reads without blocking",
+      text: "TX A executes a plain SELECT while TX B holds the row lock. Because TX 101 is uncommitted, TX A skips v2 and reads v1 (1000) without waiting on TX B's row lock.",
+      trace: "TX A> SELECT balance FROM accounts WHERE id=1;\n  check v1: xmin=100 OK, xmax=101 uncommitted -> VISIBLE\n  check v2: xmin=101 uncommitted -> SKIP\nResult: balance = 1000 (no row-lock wait)",
+      activeNodes: ["txa", "v1"],
+      dangerNodes: [],
+      activeEdges: ["txa-v1"],
+      status: {
+        txa: ["SELECT -> 1000", "sees v1 (no lock wait!)"],
+        txb: ["still open...", "txid 101 · UNCOMMITTED"],
+        v1: ["xmin = 100  |  xmax = 101", "VISIBLE to TX A"],
+        v2: ["xmin = 101  |  xmax = 0", "invisible to others"]
+      }
+    },
+    {
+      label: "Step 4 of 5 · TX B commits",
+      text: "TX B runs COMMIT. PostgreSQL records txid=101 as committed in pg_xact (CLOG). Instantly, v2 becomes the live version for all new snapshots — no row rewrite needed.",
+      trace: "TX B (txid=101)> COMMIT;\n\npg_xact[101] = COMMITTED\nv2 (balance=900) is now live for new queries",
+      activeNodes: ["txb", "v2"],
+      dangerNodes: [],
+      activeEdges: ["txb-v2"],
+      status: {
+        txa: ["new snapshot ready", "READ COMMITTED"],
+        txb: ["COMMIT -> OK", "txid 101 · COMMITTED"],
+        v1: ["xmin = 100  |  xmax = 101", "superseded (dead soon)"],
+        v2: ["xmin = 101  |  xmax = 0", "LIVE · visible to new TXs"]
+      }
+    },
+    {
+      label: "Step 5 of 5 · New reads see v2; v1 becomes eligible for cleanup",
+      text: "New READ COMMITTED queries see v2 (900), while an older REPEATABLE READ snapshot could still see v1. Once no snapshot or replication slot needs txid=101, v1 is dead and reclaimable by HOT pruning or VACUUM.",
+      trace: "TX A (new snapshot)> SELECT balance FROM accounts WHERE id=1;\n  check v1: xmax=101 committed -> invisible (dead once past horizon)\n  check v2: xmin=101 committed -> VISIBLE\nResult: balance = 900",
+      activeNodes: ["txa", "v2"],
+      dangerNodes: ["v1"],
+      activeEdges: ["txa-v2"],
+      status: {
+        txa: ["SELECT -> 900", "reads v2"],
+        txb: ["done", "txid 101 committed"],
+        v1: ["xmin = 100  |  xmax = 101", "DEAD TUPLE -> needs VACUUM"],
+        v2: ["xmin = 101  |  xmax = 0", "LIVE · current row"]
+      }
+    }
+  ];
+
+  var current = 0;
+  var timer = null;
+  var pills = root.querySelectorAll(".wal-step-pill");
+  var nodes = root.querySelectorAll("[data-node]");
+  var edges = root.querySelectorAll("[data-edge]");
+  var playBtn = root.querySelector('[data-action="play"]');
+  var explainStep = root.querySelector("[data-explain-step]");
+  var explainText = root.querySelector("[data-explain-text]");
+  var traceCode = root.querySelector("[data-trace-code]");
+
+  function render(idx) {
+    current = (idx + steps.length) % steps.length;
+    var st = steps[current];
+    root.setAttribute("data-step", String(current));
+
+    pills.forEach(function (p, i) { p.classList.toggle("is-active", i === current); });
+    nodes.forEach(function (n) {
+      var id = n.getAttribute("data-node");
+      n.classList.toggle("is-active", st.activeNodes.indexOf(id) !== -1);
+      n.classList.toggle("is-danger", st.dangerNodes.indexOf(id) !== -1);
+    });
+    edges.forEach(function (e) {
+      e.classList.toggle("is-active", st.activeEdges.indexOf(e.getAttribute("data-edge")) !== -1);
+    });
+
+    Object.keys(st.status).forEach(function (k) {
+      var s = root.querySelector('[data-status="' + k + '"]');
+      var m = root.querySelector('[data-meta="' + k + '"]');
+      if (s) s.textContent = st.status[k][0];
+      if (m) m.textContent = st.status[k][1];
+    });
+
+    explainStep.textContent = st.label;
+    explainText.textContent = st.text;
+    traceCode.textContent = st.trace;
+  }
+
+  function stopPlay() {
+    if (timer) { clearInterval(timer); timer = null; }
+    if (playBtn) playBtn.textContent = "▶ Play";
+  }
+
+  root.addEventListener("click", function (e) {
+    var btn = e.target.closest("button");
+    if (!btn) return;
+    var action = btn.getAttribute("data-action");
+    var gotoStep = btn.getAttribute("data-goto");
+
+    if (action === "prev") { stopPlay(); render(current - 1); }
+    else if (action === "next") { stopPlay(); render(current + 1); }
+    else if (action === "reset") { stopPlay(); render(0); }
+    else if (action === "play") {
+      if (timer) { stopPlay(); }
+      else {
+        if (current === steps.length - 1) render(0);
+        playBtn.textContent = "⏸ Pause";
+        timer = setInterval(function () {
+          if (current === steps.length - 1) { stopPlay(); return; }
+          render(current + 1);
+        }, 2800);
+      }
+    } else if (gotoStep !== null) {
+      stopPlay();
+      render(parseInt(gotoStep, 10));
+    }
+  });
+
+  render(0);
+})();
+</script>

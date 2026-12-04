@@ -3,6 +3,8 @@ title = "Physical backup"
 weight = 2
 +++
 
+{{ mariadb_backup_demo() }}
+
 ## backup dir
 
 Define a backup dir:

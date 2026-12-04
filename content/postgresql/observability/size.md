@@ -1,6 +1,7 @@
 +++
-title = "database size"
-weight = 6
+title = "Database Size"
+weight = 4
+aliases = ["/postgresql/size/"]
 +++
 
 ## Database size

@@ -1,6 +1,7 @@
 +++
 title = "pg_create_restore_point"
-weight = 3
+weight = 2
+aliases = ["/postgresql/restore-point/"]
 +++
 
 In PostgreSQL, ensuring data integrity and ease of recovery during maintenance

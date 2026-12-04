@@ -1,6 +1,7 @@
 +++
 title = "Upgrade major version"
-weight = 8
+weight = 3
+aliases = ["/postgresql/upgrade/"]
 +++
 
 Before upgrading take a backup of your data

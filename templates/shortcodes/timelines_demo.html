@@ -1,0 +1,278 @@
+<div class="wal-demo" id="timelines-demo" data-step="0">
+  <div class="wal-demo-top">
+    <div class="wal-demo-title">
+      <span class="wal-demo-badge">Interactive</span>
+      <span>How PostgreSQL Timelines Branch on PITR / Promotion</span>
+    </div>
+    <div class="wal-demo-controls">
+      <button type="button" class="wal-btn" data-action="prev">← Prev</button>
+      <button type="button" class="wal-btn wal-btn-primary" data-action="play">▶ Play</button>
+      <button type="button" class="wal-btn" data-action="next">Next →</button>
+      <button type="button" class="wal-btn" data-action="reset">Reset</button>
+    </div>
+  </div>
+
+  <div class="wal-steps-bar" role="tablist" aria-label="Timeline steps">
+    <button type="button" class="wal-step-pill is-active" data-goto="0">1. Timeline 1</button>
+    <button type="button" class="wal-step-pill" data-goto="1">2. DROP TABLE</button>
+    <button type="button" class="wal-step-pill" data-goto="2">3. PITR to 09:55</button>
+    <button type="button" class="wal-step-pill" data-goto="3">4. Branch to TL 2</button>
+    <button type="button" class="wal-step-pill" data-goto="4">5. Safe Archive</button>
+  </div>
+
+  <div class="wal-stage">
+    <svg class="wal-svg" viewBox="0 0 760 296" role="img" aria-label="PostgreSQL timelines branching diagram">
+      <defs>
+        <marker id="tl-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" />
+        </marker>
+      </defs>
+
+      <!-- Track 1: Timeline 1 -->
+      <rect class="wal-zone" x="18" y="18" width="724" height="112" rx="10" />
+      <text class="wal-zone-label" x="34" y="38">TIMELINE 1 (HEX: 00000001) · ORIGINAL HISTORY</text>
+
+      <!-- Track 2: Timeline 2 -->
+      <rect class="wal-zone wal-zone-ram" x="18" y="164" width="724" height="114" rx="10" />
+      <text class="wal-zone-label" x="34" y="184">TIMELINE 2 (HEX: 00000002) · NEW HISTORY AFTER PROMOTION</text>
+
+      <!-- Edges -->
+      <path class="wal-edge" data-edge="t1-13-14" d="M 186 84 L 222 84" marker-end="url(#tl-arrow)" />
+      <path class="wal-edge" data-edge="t1-14-15" d="M 378 84 L 414 84" marker-end="url(#tl-arrow)" />
+      <path class="wal-edge" data-edge="t1-15-16" d="M 570 84 L 598 84" marker-end="url(#tl-arrow)" />
+      <!-- Branch from T1-14 down to T2-14 (copied prefix) -->
+      <path class="wal-edge" data-edge="branch-t2" d="M 301 116 L 301 194" marker-end="url(#tl-arrow)" />
+      <path class="wal-edge" data-edge="t2-14-15" d="M 378 232 L 414 232" marker-end="url(#tl-arrow)" />
+      <path class="wal-edge" data-edge="t2-15-16" d="M 570 232 L 598 232" marker-end="url(#tl-arrow)" />
+
+      <!-- Timeline 1 Nodes -->
+      <g class="wal-node" data-node="t1-13">
+        <rect x="34" y="52" width="150" height="64" rx="8" />
+        <text class="wal-node-title" x="109" y="74">00000001...0013</text>
+        <text class="wal-node-sub" data-status="t1-13" x="109" y="94">09:00 · Base backup</text>
+      </g>
+
+      <g class="wal-node" data-node="t1-14">
+        <rect x="226" y="52" width="150" height="64" rx="8" />
+        <text class="wal-node-title" x="301" y="74">00000001...0014</text>
+        <text class="wal-node-sub" data-status="t1-14" x="301" y="94">09:55 · Good state</text>
+      </g>
+
+      <g class="wal-node" data-node="t1-15">
+        <rect x="418" y="52" width="150" height="64" rx="8" />
+        <text class="wal-node-title" x="493" y="74">00000001...0015</text>
+        <text class="wal-node-sub" data-status="t1-15" x="493" y="94">(future)</text>
+      </g>
+
+      <g class="wal-node" data-node="t1-16">
+        <rect x="602" y="52" width="124" height="64" rx="8" />
+        <text class="wal-node-title" x="664" y="74">00000001...0016</text>
+        <text class="wal-node-sub" data-status="t1-16" x="664" y="94">(future)</text>
+      </g>
+
+      <!-- History file node -->
+      <g class="wal-node" data-node="history">
+        <rect x="34" y="198" width="150" height="64" rx="8" />
+        <text class="wal-node-title" x="109" y="220">00000002.history</text>
+        <text class="wal-node-sub" data-status="history" x="109" y="242">(not created yet)</text>
+      </g>
+
+      <!-- Timeline 2 Nodes (starts by copying prefix of 0014) -->
+      <g class="wal-node" data-node="t2-14">
+        <rect x="226" y="198" width="150" height="64" rx="8" />
+        <text class="wal-node-title" x="301" y="220">00000002...0014</text>
+        <text class="wal-node-sub" data-status="t2-14" x="301" y="242">(not created yet)</text>
+      </g>
+
+      <g class="wal-node" data-node="t2-15">
+        <rect x="418" y="198" width="150" height="64" rx="8" />
+        <text class="wal-node-title" x="493" y="220">00000002...0015</text>
+        <text class="wal-node-sub" data-status="t2-15" x="493" y="242">(not created yet)</text>
+      </g>
+
+      <g class="wal-node" data-node="t2-16">
+        <rect x="602" y="198" width="124" height="64" rx="8" />
+        <text class="wal-node-title" x="664" y="220">00000002...0016</text>
+        <text class="wal-node-sub" data-status="t2-16" x="664" y="242">(not created yet)</text>
+      </g>
+    </svg>
+  </div>
+
+  <div class="wal-inspector">
+    <div class="wal-explain">
+      <div class="wal-explain-step" data-explain-step></div>
+      <p class="wal-explain-text" data-explain-text></p>
+    </div>
+    <div class="wal-trace">
+      <div class="wal-trace-header">WAL Archive &amp; .history</div>
+      <pre class="wal-trace-code" data-trace-code></pre>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var root = document.getElementById("timelines-demo");
+  if (!root) return;
+
+  var steps = [
+    {
+      label: "Step 1 of 5 · Fresh cluster starts on Timeline 1 (00000001)",
+      text: "Every new PostgreSQL cluster starts on Timeline 1. Notice the first 8 hex digits of every WAL filename (00000001) identify the timeline.",
+      trace: "WAL filename format: TTTTTTTT XXXXXXXX YYYYYYYY\n  00000001 00000000 00000013  (Timeline 1, seg 13)\n  00000001 00000000 00000014  (Timeline 1, seg 14)",
+      activeNodes: ["t1-13", "t1-14"],
+      dangerNodes: [],
+      activeEdges: ["t1-13-14"],
+      status: {
+        "t1-13": "09:00 · Base backup",
+        "t1-14": "09:55 · Normal writes",
+        "t1-15": "(future)",
+        "t1-16": "(future)",
+        history: "(not created yet)",
+        "t2-14": "(not created yet)",
+        "t2-15": "(not created yet)",
+        "t2-16": "(not created yet)"
+      }
+    },
+    {
+      label: "Step 2 of 5 · Accidental DROP TABLE at 10:00 on Timeline 1",
+      text: "At 10:00 someone accidentally runs DROP TABLE orders. That WAL record is written to 00000001...0015 and archived. We need to recover to 09:55!",
+      trace: "10:00> DROP TABLE orders;\nArchived: 000000010000000000000015 (contains DROP!)\nArchived: 000000010000000000000016",
+      activeNodes: ["t1-13", "t1-14"],
+      dangerNodes: ["t1-15"],
+      activeEdges: ["t1-14-15", "t1-15-16"],
+      status: {
+        "t1-13": "09:00 · Base backup",
+        "t1-14": "09:55 · Good state",
+        "t1-15": "10:00 · DROP TABLE!",
+        "t1-16": "10:05 · archived",
+        history: "(not created yet)",
+        "t2-14": "(not created yet)",
+        "t2-15": "(not created yet)",
+        "t2-16": "(not created yet)"
+      }
+    },
+    {
+      label: "Step 3 of 5 · PITR restores base backup + replays TL 1 to 09:55",
+      text: "We restore the 09:00 base backup (completed before 09:55) and replay Timeline 1 WAL. Recovery stops before the first commit/abort after 09:55:00 (at 0/14000098 inside 0014), skipping the 10:00 DROP TABLE.",
+      trace: "recovery_target_time = '2025-06-17 09:55:00+00'\nReplaying 00000001...0013 -> 00000001...0014\nStopped before 09:55:04 commit @ 0/14000098 (orders intact!)",
+      activeNodes: ["t1-13", "t1-14"],
+      dangerNodes: ["t1-15"],
+      activeEdges: ["t1-13-14"],
+      status: {
+        "t1-13": "09:00 · Restored",
+        "t1-14": "09:55 · Stopped @ 0/14000098",
+        "t1-15": "10:00 · SKIPPED",
+        "t1-16": "10:05 · archived",
+        history: "(pending promote)",
+        "t2-14": "(pending promote)",
+        "t2-15": "(pending promote)",
+        "t2-16": "(pending promote)"
+      }
+    },
+    {
+      label: "Step 4 of 5 · Promote → Branches to Timeline 2 (00000002)!",
+      text: "On promotion, PostgreSQL selects the next unused timeline ID (2 here), writes 00000002.history, copies the prefix of 00000001...0014 into 00000002...0014, and continues writing there — never overwriting Timeline 1 files!",
+      trace: "SELECT pg_promote();\nLOG: selected new timeline ID: 2\nCreated 00000002.history ->\n  1  0/14000098  before transaction 2025-06-17 09:55:04+00\nCopied prefix -> 000000020000000000000014 (no collision!)",
+      activeNodes: ["t1-14", "history", "t2-14"],
+      dangerNodes: [],
+      activeEdges: ["branch-t2"],
+      status: {
+        "t1-13": "09:00 · Shared TL 1",
+        "t1-14": "09:55 · Switchpoint",
+        "t1-15": "10:00 · Old TL 1 safe",
+        "t1-16": "10:05 · Old TL 1 safe",
+        history: "parent=1 @ 0/14000098",
+        "t2-14": "Prefix + new TL 2!",
+        "t2-15": "(next)",
+        "t2-16": "(next)"
+      }
+    },
+    {
+      label: "Step 5 of 5 · Both histories coexist safely in the archive",
+      text: "Production continues on Timeline 2 (0014 → 0015 → 0016). Because Timeline 1 was never overwritten, you can still retry a restore to 09:58 on Timeline 1 later by setting recovery_target_timeline = '1'.",
+      trace: "Archive holds BOTH histories cleanly:\n  TL 1: 0013 -> 0014 -> 0015 (old) -> 0016\n  TL 2: (0013 from TL 1) -> 0014 -> 0015 (new) -> 0016\n  To retry 09:58 on TL 1: set recovery_target_timeline = '1'",
+      activeNodes: ["t1-13", "history", "t2-14", "t2-15", "t2-16"],
+      dangerNodes: [],
+      activeEdges: ["t1-13-14", "branch-t2", "t2-14-15", "t2-15-16"],
+      status: {
+        "t1-13": "09:00 · Shared TL 1",
+        "t1-14": "09:55 · Old TL 1 intact",
+        "t1-15": "10:00 · Old TL 1 intact",
+        "t1-16": "10:05 · Old TL 1 intact",
+        history: "links TL 2 -> TL 1",
+        "t2-14": "Active TL 2",
+        "t2-15": "Active TL 2",
+        "t2-16": "Active TL 2"
+      }
+    }
+  ];
+
+  var current = 0;
+  var timer = null;
+  var pills = root.querySelectorAll(".wal-step-pill");
+  var nodes = root.querySelectorAll("[data-node]");
+  var edges = root.querySelectorAll("[data-edge]");
+  var playBtn = root.querySelector('[data-action="play"]');
+  var explainStep = root.querySelector("[data-explain-step]");
+  var explainText = root.querySelector("[data-explain-text]");
+  var traceCode = root.querySelector("[data-trace-code]");
+
+  function render(idx) {
+    current = (idx + steps.length) % steps.length;
+    var st = steps[current];
+    root.setAttribute("data-step", String(current));
+
+    pills.forEach(function (p, i) { p.classList.toggle("is-active", i === current); });
+    nodes.forEach(function (n) {
+      var id = n.getAttribute("data-node");
+      n.classList.toggle("is-active", st.activeNodes.indexOf(id) !== -1);
+      n.classList.toggle("is-danger", st.dangerNodes.indexOf(id) !== -1);
+    });
+    edges.forEach(function (e) {
+      e.classList.toggle("is-active", st.activeEdges.indexOf(e.getAttribute("data-edge")) !== -1);
+    });
+
+    Object.keys(st.status).forEach(function (k) {
+      var s = root.querySelector('[data-status="' + k + '"]');
+      if (s) s.textContent = st.status[k];
+    });
+
+    explainStep.textContent = st.label;
+    explainText.textContent = st.text;
+    traceCode.textContent = st.trace;
+  }
+
+  function stopPlay() {
+    if (timer) { clearInterval(timer); timer = null; }
+    if (playBtn) playBtn.textContent = "▶ Play";
+  }
+
+  root.addEventListener("click", function (e) {
+    var btn = e.target.closest("button");
+    if (!btn) return;
+    var action = btn.getAttribute("data-action");
+    var gotoStep = btn.getAttribute("data-goto");
+
+    if (action === "prev") { stopPlay(); render(current - 1); }
+    else if (action === "next") { stopPlay(); render(current + 1); }
+    else if (action === "reset") { stopPlay(); render(0); }
+    else if (action === "play") {
+      if (timer) { stopPlay(); }
+      else {
+        if (current === steps.length - 1) render(0);
+        playBtn.textContent = "⏸ Pause";
+        timer = setInterval(function () {
+          if (current === steps.length - 1) { stopPlay(); return; }
+          render(current + 1);
+        }, 3000);
+      }
+    } else if (gotoStep !== null) {
+      stopPlay();
+      render(parseInt(gotoStep, 10));
+    }
+  });
+
+  render(0);
+})();
+</script>

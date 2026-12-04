@@ -1,6 +1,7 @@
 +++
-title = "rsync"
-weight = 10
+title = "Rsync Migration"
+weight = 8
+aliases = ["/postgresql/rsync/"]
 +++
 
 ## Rsync

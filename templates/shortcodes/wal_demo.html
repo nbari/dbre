@@ -1,0 +1,299 @@
+<div class="wal-demo" id="wal-demo" data-step="0">
+  <div class="wal-demo-top">
+    <div class="wal-demo-title">
+      <span class="wal-demo-badge">Interactive</span>
+      <span>How PostgreSQL WAL Works</span>
+    </div>
+    <div class="wal-demo-controls">
+      <button type="button" class="wal-btn" data-action="prev" aria-label="Previous step">← Prev</button>
+      <button type="button" class="wal-btn wal-btn-primary" data-action="play" aria-label="Play or pause animation">▶ Play</button>
+      <button type="button" class="wal-btn" data-action="next" aria-label="Next step">Next →</button>
+      <button type="button" class="wal-btn" data-action="reset" aria-label="Reset demo">Reset</button>
+    </div>
+  </div>
+
+  <div class="wal-steps-bar" role="tablist" aria-label="WAL steps">
+    <button type="button" class="wal-step-pill is-active" data-goto="0">1. UPDATE</button>
+    <button type="button" class="wal-step-pill" data-goto="1">2. WAL Buffer</button>
+    <button type="button" class="wal-step-pill" data-goto="2">3. COMMIT</button>
+    <button type="button" class="wal-step-pill" data-goto="3">4. Crash</button>
+    <button type="button" class="wal-step-pill" data-goto="4">5. Recovery</button>
+    <button type="button" class="wal-step-pill" data-goto="5">6. Checkpoint</button>
+  </div>
+
+  <div class="wal-stage">
+    <svg class="wal-svg" viewBox="0 0 760 320" role="img" aria-label="PostgreSQL Write-Ahead Logging architecture diagram">
+      <defs>
+        <marker id="wal-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" />
+        </marker>
+      </defs>
+
+      <!-- Memory & Disk Zones -->
+      <rect class="wal-zone wal-zone-ram" x="195" y="14" width="548" height="128" rx="10" />
+      <text class="wal-zone-label" x="210" y="34">RAM · VOLATILE</text>
+
+      <rect class="wal-zone wal-zone-disk" x="195" y="168" width="548" height="136" rx="10" />
+      <text class="wal-zone-label" x="210" y="188">DISK · DURABLE</text>
+
+      <!-- Connections (Arrows) -->
+      <!-- Client -> shared_buffers -->
+      <path class="wal-edge" id="edge-client-sb" d="M 160 88 L 218 88" marker-end="url(#wal-arrow)" />
+      <!-- shared_buffers -> wal_buffers -->
+      <path class="wal-edge" id="edge-sb-wb" d="M 442 88 L 498 88" marker-end="url(#wal-arrow)" />
+      <!-- wal_buffers -> pg_wal (fsync) -->
+      <path class="wal-edge" id="edge-wb-wal" d="M 612 126 L 612 204" marker-end="url(#wal-arrow)" />
+      <!-- pg_wal -> shared_buffers (recovery replay) -->
+      <path class="wal-edge" id="edge-wal-recover" d="M 500 245 C 455 245, 455 112, 444 102" marker-end="url(#wal-arrow)" />
+      <!-- shared_buffers -> data_files (checkpoint) -->
+      <path class="wal-edge" id="edge-sb-data" d="M 330 126 L 330 204" marker-end="url(#wal-arrow)" />
+
+      <!-- Node: Client -->
+      <g class="wal-node" id="node-client">
+        <rect x="18" y="48" width="140" height="78" rx="9" />
+        <text class="wal-node-title" x="88" y="74">Client</text>
+        <text class="wal-node-sub" id="status-client" x="88" y="96">UPDATE accounts</text>
+        <text class="wal-node-meta" id="meta-client" x="88" y="114">TXID 501</text>
+      </g>
+
+      <!-- Node: shared_buffers -->
+      <g class="wal-node" id="node-sb">
+        <rect x="220" y="48" width="220" height="78" rx="9" />
+        <text class="wal-node-title" x="330" y="74">shared_buffers</text>
+        <text class="wal-node-sub" id="status-sb" x="330" y="96">Page 42: balance=900</text>
+        <text class="wal-node-meta" id="meta-sb" x="330" y="114">dirty = true</text>
+      </g>
+
+      <!-- Node: wal_buffers -->
+      <g class="wal-node" id="node-wb">
+        <rect x="500" y="48" width="224" height="78" rx="9" />
+        <text class="wal-node-title" x="612" y="74">wal_buffers</text>
+        <text class="wal-node-sub" id="status-wb" x="612" y="96">empty</text>
+        <text class="wal-node-meta" id="meta-wb" x="612" y="114">in memory</text>
+      </g>
+
+      <!-- Node: Data Files -->
+      <g class="wal-node" id="node-data">
+        <rect x="220" y="206" width="220" height="80" rx="9" />
+        <text class="wal-node-title" x="330" y="232">Data Files (base/)</text>
+        <text class="wal-node-sub" id="status-data" x="330" y="254">Page 42: balance=1000</text>
+        <text class="wal-node-meta" id="meta-data" x="330" y="272">old value on disk</text>
+      </g>
+
+      <!-- Node: pg_wal -->
+      <g class="wal-node" id="node-wal">
+        <rect x="500" y="206" width="224" height="80" rx="9" />
+        <text class="wal-node-title" x="612" y="232">pg_wal/ (Segments)</text>
+        <text class="wal-node-sub" id="status-wal" x="612" y="254">Last chkpt: 0/1A00000</text>
+        <text class="wal-node-meta" id="meta-wal" x="612" y="272">sequential append</text>
+      </g>
+    </svg>
+  </div>
+
+  <div class="wal-inspector">
+    <div class="wal-explain">
+      <div class="wal-explain-step" id="wal-explain-step">Step 1 of 6 · Modify page in memory</div>
+      <p class="wal-explain-text" id="wal-explain-text"></p>
+    </div>
+    <div class="wal-trace">
+      <div class="wal-trace-header">Trace / State</div>
+      <pre class="wal-trace-code" id="wal-trace-code"></pre>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var root = document.getElementById("wal-demo");
+  if (!root) return;
+
+  var steps = [
+    {
+      label: "Step 1 of 6 · UPDATE modifies shared_buffers",
+      text: "Inside a transaction (BEGIN), the backend reads Page 42 into shared_buffers and updates balance from 1000 to 900. The page is marked dirty in RAM — data files on disk are NOT touched yet.",
+      trace: "SQL> BEGIN;\nSQL> UPDATE accounts SET balance = 900 WHERE id = 1;\n\nshared_buffers[page=42]:   balance=900 (dirty=true)\nbase/16384/24576[page=42]: balance=1000 (unchanged)",
+      activeNodes: ["node-client", "node-sb"],
+      dangerNodes: [],
+      activeEdges: ["edge-client-sb"],
+      status: {
+        client: ["UPDATE accounts", "TXID 501"],
+        sb: ["Page 42: balance=900", "dirty = true"],
+        wb: ["(waiting)", "in memory"],
+        data: ["Page 42: balance=1000", "unchanged on disk"],
+        wal: ["Chkpt @ 0/1A00000", "synced on disk"]
+      }
+    },
+    {
+      label: "Step 2 of 6 · Append WAL record to wal_buffers",
+      text: "WAL rule: WAL records through a page's LSN must reach disk BEFORE that dirty page can be written to base/. PostgreSQL appends the change (and full-page image if first touch after checkpoint) to wal_buffers.",
+      trace: "WAL_INSERT:\n  lsn:   0/01A00048\n  txid:  501\n  rel:   base/16384/24576 (page 42)\n  rec:   heap update (+ FPI if first touch)",
+      activeNodes: ["node-sb", "node-wb"],
+      dangerNodes: [],
+      activeEdges: ["edge-sb-wb"],
+      status: {
+        client: ["UPDATE accounts", "TXID 501"],
+        sb: ["Page 42: balance=900", "dirty = true"],
+        wb: ["LSN 0/1A00048", "WAL record queued"],
+        data: ["Page 42: balance=1000", "unchanged on disk"],
+        wal: ["Chkpt @ 0/1A00000", "synced on disk"]
+      }
+    },
+    {
+      label: "Step 3 of 6 · COMMIT flushes WAL sequentially to disk",
+      text: "With default synchronous_commit=on, COMMIT flushes wal_buffers (including the COMMIT record at 0/01A00090) to pg_wal/ via wal_sync_method before acknowledging the client — even though base/ still holds 1000.",
+      trace: "SQL> COMMIT;\n\nflush(pg_wal/000000010000000000000001) -> OK\nLSN 0/01A00048 (UPDATE) + 0/01A00090 (COMMIT) durable\nClient receives: COMMIT",
+      activeNodes: ["node-wb", "node-wal"],
+      dangerNodes: [],
+      activeEdges: ["edge-wb-wal"],
+      status: {
+        client: ["COMMIT -> OK", "durable!"],
+        sb: ["Page 42: balance=900", "dirty = true"],
+        wb: ["flushed -> 0/1A00048", "clean"],
+        data: ["Page 42: balance=1000", "still old on disk"],
+        wal: ["0/1A00048 COMMIT", "fsync() complete"]
+      }
+    },
+    {
+      label: "Step 4 of 6 · Power loss / crash before checkpoint",
+      text: "Suppose the server crashes right now. All RAM (shared_buffers and wal_buffers) is wiped, and base/ still has balance=1000 — but pg_wal/ safely has the committed WAL record.",
+      trace: "!! SERVER CRASH (SIGKILL / power loss) !!\n\nshared_buffers: LOST (volatile RAM)\nbase/16384:     balance=1000 (stale)\npg_wal/:        LSN 0/1A00048 COMMIT (SAFE)",
+      activeNodes: ["node-wal"],
+      dangerNodes: ["node-sb", "node-wb"],
+      activeEdges: [],
+      status: {
+        client: ["connection lost", "server down"],
+        sb: ["RAM WIPED", "dirty page lost!"],
+        wb: ["RAM WIPED", "empty"],
+        data: ["Page 42: balance=1000", "stale on disk"],
+        wal: ["0/1A00048 COMMIT", "intact on disk"]
+      }
+    },
+    {
+      label: "Step 5 of 6 · Crash recovery replays pg_wal/",
+      text: "On restart, PostgreSQL reads pg_control, starts from the last checkpoint's redo_lsn (0/1A00000), and replays WAL records back into shared_buffers. Committed changes are restored (uncommitted ones stay invisible via MVCC).",
+      trace: "LOG: database system was not properly shut down\nLOG: redo starts at 0/1A00000\nREPLAY LSN 0/1A00048 -> Page 42: balance=900\nLOG: redo done at 0/1A00048 (0 data loss)",
+      activeNodes: ["node-wal", "node-sb"],
+      dangerNodes: [],
+      activeEdges: ["edge-wal-recover"],
+      status: {
+        client: ["reconnecting...", "recovery mode"],
+        sb: ["Page 42: balance=900", "replayed from WAL"],
+        wb: ["ready", "clean"],
+        data: ["Page 42: balance=1000", "awaiting checkpoint"],
+        wal: ["Replaying 0/1A00048", "redo in progress"]
+      }
+    },
+    {
+      label: "Step 6 of 6 · CHECKPOINT syncs dirty pages to base/",
+      text: "The checkpointer flushes dirty pages from shared_buffers to base/, writes a checkpoint WAL record, and updates pg_control. Older WAL segments (once archived, if archiving is enabled) can now be recycled.",
+      trace: "CHECKPOINT:\n  flush shared_buffers[page=42] -> base/16384/24576\n  WAL checkpoint record flushed; pg_control updated\n  old WAL segments (post-archive) eligible for recycle",
+      activeNodes: ["node-sb", "node-data"],
+      dangerNodes: [],
+      activeEdges: ["edge-sb-data"],
+      status: {
+        client: ["ready for queries", "healthy"],
+        sb: ["Page 42: balance=900", "dirty = false (clean)"],
+        wb: ["ready", "clean"],
+        data: ["Page 42: balance=900", "synced on disk"],
+        wal: ["New chkpt: 0/1A00090", "old WAL recyclable"]
+      }
+    }
+  ];
+
+  var current = 0;
+  var timer = null;
+
+  var pills = root.querySelectorAll(".wal-step-pill");
+  var nodes = root.querySelectorAll(".wal-node");
+  var edges = root.querySelectorAll(".wal-edge");
+  var playBtn = root.querySelector('[data-action="play"]');
+  var explainStep = document.getElementById("wal-explain-step");
+  var explainText = document.getElementById("wal-explain-text");
+  var traceCode = document.getElementById("wal-trace-code");
+
+  function setNodeText(id, pair) {
+    var s = document.getElementById("status-" + id);
+    var m = document.getElementById("meta-" + id);
+    if (s) s.textContent = pair[0];
+    if (m) m.textContent = pair[1];
+  }
+
+  function render(idx) {
+    current = (idx + steps.length) % steps.length;
+    var st = steps[current];
+    root.setAttribute("data-step", String(current));
+
+    pills.forEach(function (p, i) {
+      p.classList.toggle("is-active", i === current);
+    });
+
+    nodes.forEach(function (n) {
+      n.classList.toggle("is-active", st.activeNodes.indexOf(n.id) !== -1);
+      n.classList.toggle("is-danger", st.dangerNodes.indexOf(n.id) !== -1);
+    });
+
+    edges.forEach(function (e) {
+      e.classList.toggle("is-active", st.activeEdges.indexOf(e.id) !== -1);
+    });
+
+    setNodeText("client", st.status.client);
+    setNodeText("sb", st.status.sb);
+    setNodeText("wb", st.status.wb);
+    setNodeText("data", st.status.data);
+    setNodeText("wal", st.status.wal);
+
+    explainStep.textContent = st.label;
+    explainText.textContent = st.text;
+    traceCode.textContent = st.trace;
+  }
+
+  function stopPlay() {
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+    if (playBtn) playBtn.textContent = "▶ Play";
+  }
+
+  function togglePlay() {
+    if (timer) {
+      stopPlay();
+    } else {
+      if (playBtn) playBtn.textContent = "⏸ Pause";
+      timer = setInterval(function () {
+        if (current === steps.length - 1) {
+          stopPlay();
+          return;
+        }
+        render(current + 1);
+      }, 2800);
+    }
+  }
+
+  root.addEventListener("click", function (e) {
+    var btn = e.target.closest("button");
+    if (!btn) return;
+    var action = btn.getAttribute("data-action");
+    var gotoStep = btn.getAttribute("data-goto");
+
+    if (action === "prev") {
+      stopPlay();
+      render(current - 1);
+    } else if (action === "next") {
+      stopPlay();
+      render(current + 1);
+    } else if (action === "reset") {
+      stopPlay();
+      render(0);
+    } else if (action === "play") {
+      if (current === steps.length - 1) render(0);
+      togglePlay();
+    } else if (gotoStep !== null) {
+      stopPlay();
+      render(parseInt(gotoStep, 10));
+    }
+  });
+
+  render(0);
+})();
+</script>

@@ -1,0 +1,20 @@
+<h2>Table of Contents</h2>
+{% if section.subsections -%}
+    <div class="section-grid">
+        {% for subsec in section.subsections -%}
+            {% set sec_ = get_section(path=subsec) -%}
+            <div class="section-card-group">
+                <h3><a href="{{ sec_.permalink | safe }}">{{ sec_.title }}</a></h3>
+                {% if sec_.pages -%}
+                    <ul>
+                        {% for page_ in sec_.pages -%}
+                            <li><a href="{{ page_.permalink | safe }}">{{ page_.title }}</a></li>
+                        {% endfor -%}
+                    </ul>
+                {% endif -%}
+            </div>
+        {% endfor -%}
+    </div>
+{% else -%}
+    <p>No sections found.</p>
+{% endif -%}

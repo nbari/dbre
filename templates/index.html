@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="{{ config.description }}">
+    <meta name="color-scheme" content="light dark">
+    <title>{% block title %}{{ config.title }}{% endblock title %}</title>
+    {% if config.extra.favicon -%}
+        {% set _favicon = config.extra.favicon -%}
+        {% if (_favicon is starting_with("http")) == false -%}
+            {% set _favicon = get_url(path=config.extra.favicon) -%}
+        {% endif -%}
+        <link rel="icon" href="{{ _favicon | safe }}">
+    {% endif -%}
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+    <script>
+        (function() {
+            var stored = localStorage.getItem("dbre-theme");
+            var theme = stored || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+            document.documentElement.setAttribute("data-theme", theme);
+        })();
+    </script>
+    <link rel="stylesheet" href="{{ get_url(path="main.css") | safe }}">
+</head>
+<body>
+
+{% if not config.extra.easydocs_uglyurls or config.mode == "serve" or config.mode == "Serve" -%}
+    {% set_global _ugly_url = "" -%}
+{% else %}
+    {% set_global _ugly_url = "index.html" -%}
+{% endif -%}
+
+{% set_global _logo = "" -%}
+{% if config.extra.logo -%}
+    {% set_global _logo = config.extra.logo -%}
+    {% if (_logo is starting_with("http")) == false -%}
+        {% set_global _logo = get_url(path=config.extra.logo) -%}
+    {% endif -%}
+{% endif -%}
+
+<header class="mobile-header">
+    <button type="button" class="icon-btn" id="mobile-menu-btn" aria-label="Toggle navigation" aria-expanded="false">
+        <svg class="icon-menu" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <svg class="icon-close" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+    <a class="mobile-brand" href="{{ config.base_url | safe }}{{ _ugly_url }}">
+        {% if _logo -%}
+            <img src="{{ _logo | safe }}" alt="{{ config.title }}">
+        {% else -%}
+            <span>{{ config.title }}</span>
+        {% endif -%}
+    </a>
+    <div class="mobile-actions">
+        <button type="button" class="icon-btn theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark theme">
+            <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+    </div>
+</header>
+
+<div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+<div class="layout">
+    {%- block nav -%}
+    <aside class="sidebar" id="sidebar" aria-label="Documentation navigation">
+        <div class="sidebar-header">
+            <a class="site-logo" href="{{ config.base_url | safe }}{{ _ugly_url }}">
+                {% if _logo -%}
+                    <img src="{{ _logo | safe }}" alt="{{ config.title }}">
+                {% else -%}
+                    <span>{{ config.title }}</span>
+                {% endif -%}
+            </a>
+            <button type="button" class="icon-btn theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark theme">
+                <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </button>
+        </div>
+
+        {% if config.build_search_index -%}
+        <div class="sidebar-search">
+            <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="search" type="search" placeholder="Search docs…" autocomplete="off" aria-label="Search documentation">
+            <kbd class="search-kbd">/</kbd>
+        </div>
+        {% endif -%}
+
+        <nav class="sidebar-nav" id="trees">
+            {% set section_ = get_section(path="_index.md") -%}
+            {% for p in section_.subsections -%}
+                {% set subsection = get_section(path=p) -%}
+                <div class="nav-group">
+                    <input class="tree-toggle" type="checkbox" id="sec-{{ subsection.title | slugify }}" checked>
+                    <label class="tree-toggle-label" for="sec-{{ subsection.title | slugify }}">
+                        <span>{{ subsection.title }}</span>
+                        <svg class="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </label>
+
+                    <div class="subtree-wrap">
+                        {% if subsection.pages -%}
+                        <ul class="subtree">
+                            {% for p_item in subsection.pages -%}
+                                <li class="nav-item{% if current_path is defined and current_path == p_item.path %} active{% endif %}">
+                                    <a href="{{ p_item.permalink | safe }}{{ _ugly_url }}">{{ p_item.title }}</a>
+
+                                    {% if p_item.toc and current_path is defined and current_path == p_item.path -%}
+                                        {% set_global header_count = 0 -%}
+                                        {% for h2 in p_item.toc -%}
+                                            {% set_global header_count = header_count + 1 -%}
+                                            {% for h3 in h2.children -%}
+                                                {% set_global header_count = header_count + 1 -%}
+                                                {% for h4 in h3.children -%}
+                                                    {% set_global header_count = header_count + 1 -%}
+                                                {% endfor -%}
+                                            {% endfor -%}
+                                        {% endfor -%}
+
+                                        {% if not config.extra.easydocs_heading_threshold -%}
+                                            {% set _threshold = 5 -%}
+                                        {% else %}
+                                            {% set _threshold = config.extra.easydocs_heading_threshold -%}
+                                        {% endif -%}
+
+                                        {% if header_count >= _threshold -%}
+                                            <ul class="page-toc" id="toc">
+                                                {% for h2 in p_item.toc -%}
+                                                    <li>
+                                                        <a href="{{ h2.permalink | safe }}">{{ h2.title }}</a>
+                                                        {% if h2.children -%}
+                                                            <ul>
+                                                                {% for h3 in h2.children -%}
+                                                                    <li><a href="{{ h3.permalink | safe }}">{{ h3.title }}</a></li>
+                                                                {% endfor -%}
+                                                            </ul>
+                                                        {% endif -%}
+                                                    </li>
+                                                {% endfor -%}
+                                            </ul>
+                                        {% endif -%}
+                                    {% endif -%}
+                                </li>
+                            {% endfor -%}
+                        </ul>
+                        {% endif -%}
+
+                        {% for sub_p in subsection.subsections -%}
+                            {% set sub = get_section(path=sub_p) -%}
+                            {% set_global is_sub_active = false -%}
+                            {% if current_path is defined and current_path is starting_with(sub.path) -%}
+                                {% set_global is_sub_active = true -%}
+                            {% endif -%}
+                            <div class="nav-subgroup">
+                                <input class="tree-toggle" type="checkbox" id="sub-{{ subsection.title | slugify }}-{{ sub.title | slugify }}"{% if is_sub_active %} checked{% endif %}>
+                                <label class="tree-toggle-sublabel{% if is_sub_active %} is-active{% endif %}" for="sub-{{ subsection.title | slugify }}-{{ sub.title | slugify }}">
+                                    <span>{{ sub.title }}</span>
+                                    <svg class="chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                                </label>
+
+                                <ul class="subtree subtree-nested">
+                                    {% for p_item in sub.pages -%}
+                                        <li class="nav-item{% if current_path is defined and current_path == p_item.path %} active{% endif %}">
+                                            <a href="{{ p_item.permalink | safe }}{{ _ugly_url }}">{{ p_item.title }}</a>
+
+                                            {% if p_item.toc and current_path is defined and current_path == p_item.path -%}
+                                                {% set_global header_count = 0 -%}
+                                                {% for h2 in p_item.toc -%}
+                                                    {% set_global header_count = header_count + 1 -%}
+                                                    {% for h3 in h2.children -%}
+                                                        {% set_global header_count = header_count + 1 -%}
+                                                        {% for h4 in h3.children -%}
+                                                            {% set_global header_count = header_count + 1 -%}
+                                                        {% endfor -%}
+                                                    {% endfor -%}
+                                                {% endfor -%}
+
+                                                {% if not config.extra.easydocs_heading_threshold -%}
+                                                    {% set _threshold = 5 -%}
+                                                {% else %}
+                                                    {% set _threshold = config.extra.easydocs_heading_threshold -%}
+                                                {% endif -%}
+
+                                                {% if header_count >= _threshold -%}
+                                                    <ul class="page-toc" id="toc">
+                                                        {% for h2 in p_item.toc -%}
+                                                            <li>
+                                                                <a href="{{ h2.permalink | safe }}">{{ h2.title }}</a>
+                                                                {% if h2.children -%}
+                                                                    <ul>
+                                                                        {% for h3 in h2.children -%}
+                                                                            <li><a href="{{ h3.permalink | safe }}">{{ h3.title }}</a></li>
+                                                                        {% endfor -%}
+                                                                    </ul>
+                                                                {% endif -%}
+                                                            </li>
+                                                        {% endfor -%}
+                                                    </ul>
+                                                {% endif -%}
+                                            {% endif -%}
+                                        </li>
+                                    {% endfor -%}
+                                </ul>
+                            </div>
+                        {% endfor -%}
+                    </div>
+                </div>
+            {% endfor -%}
+        </nav>
+    </aside>
+    {% endblock nav -%}
+
+    <main class="main-content">
+        {% if config.build_search_index -%}
+        <div class="search-panel" id="search-panel" hidden>
+            <div class="search-panel-header">
+                <div class="search-results__header"></div>
+                <button type="button" class="search-clear-btn" id="search-clear-btn">Clear (Esc)</button>
+            </div>
+            <ul class="search-results__items"></ul>
+        </div>
+        {% endif -%}
+
+        <article class="prose" id="wrap">
+            {% block content -%}
+                {%- if section.word_count -%}
+                    {{ section.content | safe }}
+                {%- else -%}
+                    {%- include "sec_toc_2_level.html" -%}
+                {% endif -%}
+            {% endblock content %}
+        </article>
+    </main>
+</div>
+
+{% if config.build_search_index %}
+    <script type="text/javascript" src="{{ get_url(path="elasticlunr.min.js") | safe }}" defer></script>
+    <script type="text/javascript" src="{{ get_url(path="search_index.en.js") | safe }}" defer></script>
+{% endif -%}
+<script type="text/javascript" src="{{ get_url(path="js.js") | safe }}" defer></script>
+
+</body>
+</html>

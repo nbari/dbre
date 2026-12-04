@@ -1,6 +1,7 @@
 +++
 title = "Latency & Connectivity"
-weight = 2
+weight = 5
+aliases = ["/postgresql/latency-connectivity/"]
 +++
 
 ## pgbench
@@ -25,7 +26,7 @@ Then run `pgbench` with:
 
 The output will be something like:
 
-```text
+```
 transaction type: query.sql
 scaling factor: 1
 query mode: simple

@@ -1,6 +1,7 @@
 +++
-title = "checkpoint"
-weight = 11
+title = "Checkpoints & WAL Tuning"
+weight = 7
+aliases = ["/postgresql/checkpoint/"]
 +++
 
 ## Checkpoint
@@ -16,6 +17,8 @@ But defaults are conservative, and checkpoints may occur more frequently than
 necessary for your workload. Frequent checkpoints can lead to increased I/O
 activity, which may impact performance. By tuning checkpoint settings, you can
 optimize the balance between data durability and system performance.
+
+{{ checkpoint_demo() }}
 
 Change the `checkpoint_timeout` to a longer duration, for example:
 
