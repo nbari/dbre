@@ -3,32 +3,33 @@ name: Zola on GitHub Pages
 
 on:
   push:
-    branches:
-      - '*'
-  pull_request:
+    branches-ignore:
+      - cf-pages
+      - preview
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      # 1️⃣ Checkout repository
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      # 2️⃣ Determine branch-specific variables
       - name: Set deploy branch
         id: vars
         run: |
           if [ "${GITHUB_REF#refs/heads/}" = "main" ]; then
-            echo "PAGES_BRANCH=cf-pages" >> $GITHUB_ENV
+            echo "PAGES_BRANCH=cf-pages" >> "$GITHUB_ENV"
           else
-            echo "PAGES_BRANCH=preview" >> $GITHUB_ENV
+            echo "PAGES_BRANCH=preview" >> "$GITHUB_ENV"
           fi
 
       - name: Deploy to GitHub Pages
-        uses: shalzz/zola-deploy-action@v0.21.0
+        uses: shalzz/zola-deploy-action@v0.23.1
         env:
           BUILD_DIR: .
           PAGES_BRANCH: ${{ env.PAGES_BRANCH }}
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}  # Use personal access token
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
