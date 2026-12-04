@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Database Reliability Engineering (DBRE) guides, runbooks, and best practices.">
+    <meta name="color-scheme" content="light dark">
+    <title>Backups — DBRE.xyz</title>
+    <link rel="icon" href="https://dbre.xyz/favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+    <script>
+        (function() {
+            var stored = localStorage.getItem("dbre-theme");
+            var theme = stored || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+            document.documentElement.setAttribute("data-theme", theme);
+        })();
+    </script>
+    <link rel="stylesheet" href="https://dbre.xyz/main.css">
+</head>
+<body>
+
+<header class="mobile-header">
+    <button type="button" class="icon-btn" id="mobile-menu-btn" aria-label="Toggle navigation" aria-expanded="false">
+        <svg class="icon-menu" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <svg class="icon-close" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+    <a class="mobile-brand" href="https://dbre.xyz">
+        <img src="https://dbre.xyz/logo.svg" alt="DBRE.xyz">
+        </a>
+    <div class="mobile-actions">
+        <button type="button" class="icon-btn theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark theme">
+            <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+    </div>
+</header>
+
+<div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+<div class="layout"><aside class="sidebar" id="sidebar" aria-label="Documentation navigation">
+        <div class="sidebar-header">
+            <a class="site-logo" href="https://dbre.xyz">
+                <img src="https://dbre.xyz/logo.svg" alt="DBRE.xyz">
+                </a>
+            <button type="button" class="icon-btn theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark theme">
+                <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </button>
+        </div>
+
+        <div class="sidebar-search">
+            <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="search" type="search" placeholder="Search docs…" autocomplete="off" aria-label="Search documentation">
+            <kbd class="search-kbd">/</kbd>
+        </div>
+        <nav class="sidebar-nav" id="trees">
+            <div class="nav-group">
+                    <input class="tree-toggle" type="checkbox" id="sec-mariadb" checked>
+                    <label class="tree-toggle-label" for="sec-mariadb">
+                        <span>MariaDB</span>
+                        <svg class="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </label>
+
+                    <div class="subtree-wrap">
+                        <ul class="subtree">
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/mariadb/logical-backup/">Logical backup</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/mariadb/physical-backup/">Physical backup</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/mariadb/lock-wait-timeout/">Lock Wait Timeout</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/mariadb/prometheus/">Prometheus Metrics</a>
+
+                                    </li>
+                            </ul>
+                        </div>
+                </div>
+            <div class="nav-group">
+                    <input class="tree-toggle" type="checkbox" id="sec-postgresql" checked>
+                    <label class="tree-toggle-label" for="sec-postgresql">
+                        <span>PostgreSQL</span>
+                        <svg class="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </label>
+
+                    <div class="subtree-wrap">
+                        <div class="nav-subgroup">
+                                <input class="tree-toggle" type="checkbox" id="sub-postgresql-core-internals">
+                                <label class="tree-toggle-sublabel" for="sub-postgresql-core-internals">
+                                    <span>Core &amp; Internals</span>
+                                    <svg class="chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                                </label>
+
+                                <ul class="subtree subtree-nested">
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/architecture/">Architecture &amp; Processes</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/mvcc/">MVCC &amp; Transactions</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/vacuum/">VACUUM &amp; Autovacuum</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/roles/">Roles &amp; Privileges</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/configuration/">Configuration &amp; Cluster Basics</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/connecting-objects/">Connecting &amp; Database Objects</a>
+
+                                            </li>
+                                    </ul>
+                            </div>
+                        <div class="nav-subgroup">
+                                <input class="tree-toggle" type="checkbox" id="sub-postgresql-operations-recovery" checked>
+                                <label class="tree-toggle-sublabel is-active" for="sub-postgresql-operations-recovery">
+                                    <span>Operations &amp; Recovery</span>
+                                    <svg class="chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                                </label>
+
+                                <ul class="subtree subtree-nested">
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/pitr/">Point-In-Time Recovery</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/restore-point/">pg_create_restore_point</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/upgrade/">Upgrade major version</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/extensions/">Extensions</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/psqlrc/">.psqlrc</a>
+
+                                            </li>
+                                    <li class="nav-item active">
+                                            <a href="https://dbre.xyz/postgresql/operations/backups/">Backups</a>
+
+                                            
+                                                    <ul class="page-toc" id="toc">
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/operations/backups/#physical-backups-pg-basebackup">Physical backups (pg_basebackup)</a>
+                                                                <ul>
+                                                                        <li><a href="https://dbre.xyz/postgresql/operations/backups/#restoring-a-pg-basebackup-archive">Restoring a pg_basebackup archive</a></li>
+                                                                        </ul>
+                                                                </li>
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/operations/backups/#logical-backups-pg-dump-pg-dumpall">Logical backups (pg_dump &amp; pg_dumpall)</a>
+                                                                <ul>
+                                                                        <li><a href="https://dbre.xyz/postgresql/operations/backups/#using-pg-dump-plain-sql">Using pg_dump (plain SQL)</a></li>
+                                                                        <li><a href="https://dbre.xyz/postgresql/operations/backups/#parallel-custom-directory-dumps-pg-restore">Parallel custom/directory dumps (pg_restore)</a></li>
+                                                                        <li><a href="https://dbre.xyz/postgresql/operations/backups/#using-pg-dumpall">Using pg_dumpall</a></li>
+                                                                        </ul>
+                                                                </li>
+                                                        </ul>
+                                                </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/replication/">Replication Basics</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/rsync/">Rsync Migration</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/timelines/">Timelines</a>
+
+                                            </li>
+                                    </ul>
+                            </div>
+                        <div class="nav-subgroup">
+                                <input class="tree-toggle" type="checkbox" id="sub-postgresql-observability-tuning">
+                                <label class="tree-toggle-sublabel" for="sub-postgresql-observability-tuning">
+                                    <span>Observability &amp; Tuning</span>
+                                    <svg class="chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                                </label>
+
+                                <ul class="subtree subtree-nested">
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/logging/">Logging &amp; Diagnostics</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/monitoring/">Statistics &amp; Monitoring</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/slow-queries/">Slow Queries</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/size/">Database Size</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/latency-connectivity/">Latency &amp; Connectivity</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/prometheus/">Prometheus Metrics</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/checkpoint/">Checkpoints &amp; WAL Tuning</a>
+
+                                            </li>
+                                    </ul>
+                            </div>
+                        </div>
+                </div>
+            <div class="nav-group">
+                    <input class="tree-toggle" type="checkbox" id="sec-valkey" checked>
+                    <label class="tree-toggle-label" for="sec-valkey">
+                        <span>Valkey</span>
+                        <svg class="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </label>
+
+                    <div class="subtree-wrap">
+                        <ul class="subtree">
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/valkey/persistence/">Persistence (RDB &amp; AOF)</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/valkey/memory-eviction/">Memory &amp; Eviction</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/valkey/diagnostics/">Diagnostics &amp; Slowlog</a>
+
+                                    </li>
+                            </ul>
+                        </div>
+                </div>
+            <div class="nav-group">
+                    <input class="tree-toggle" type="checkbox" id="sec-common" checked>
+                    <label class="tree-toggle-label" for="sec-common">
+                        <span>Common</span>
+                        <svg class="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </label>
+
+                    <div class="subtree-wrap">
+                        <ul class="subtree">
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/common/io/">I/O</a>
+
+                                    </li>
+                            </ul>
+                        </div>
+                </div>
+            </nav>
+    </aside>
+    <main class="main-content">
+        <div class="search-panel" id="search-panel" hidden>
+            <div class="search-panel-header">
+                <div class="search-results__header"></div>
+                <button type="button" class="search-clear-btn" id="search-clear-btn">Clear (Esc)</button>
+            </div>
+            <ul class="search-results__items"></ul>
+        </div>
+        <article class="prose" id="wrap">
+            
+    <header class="page-header">
+        <div class="page-breadcrumbs">
+                <a class="page-eyebrow" href="https://dbre.xyz/">DBRE.xyz</a>
+                        <span class="breadcrumb-sep">/</span><a class="page-eyebrow" href="https://dbre.xyz/postgresql/">PostgreSQL</a>
+                        <span class="breadcrumb-sep">/</span><a class="page-eyebrow" href="https://dbre.xyz/postgresql/operations/">Operations &amp; Recovery</a>
+                        </div>
+        <h1 class="page-title">Backups</h1>
+    </header>
+
+    <div class="page-body">
+        <p>For continuous archiving and Point-In-Time Recovery with <code>pgBackRest</code>, see <a href="/postgresql/operations/pitr/">Point-In-Time Recovery</a>.</p>
+<h2 id="physical-backups-pg-basebackup">Physical backups (<code>pg_basebackup</code>)<a class="anchor" href="#physical-backups-pg-basebackup" aria-label="Permalink to this heading">#</a></h2>
+<p>Example using <code>pg_basebackup</code>:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">pg_basebackup</span><span style="color: #D19A66;"> -D</span><span style="color: #98C379;"> /tmp/pgbackup</span><span style="color: #D19A66;"> -F</span><span style="color: #98C379;"> tar</span><span style="color: #D19A66;"> -z -X</span><span style="color: #98C379;"> stream</span><span style="color: #D19A66;"> -c</span><span style="color: #98C379;"> fast</span><span style="color: #D19A66;"> -P -U</span><span style="color: #98C379;"> postgres</span></span></code></pre>
+<p>To run remotely, add <code>-h</code> with the PostgreSQL server IP:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">pg_basebackup</span><span style="color: #D19A66;"> -h</span><span> &lt;</span><span style="color: #98C379;">postgresql-i</span><span>p&gt;</span><span style="color: #D19A66;"> -p 5432 -D</span><span style="color: #98C379;"> /tmp/pgbackup</span><span style="color: #D19A66;"> -F</span><span style="color: #98C379;"> tar</span><span style="color: #D19A66;"> -z -X</span><span style="color: #98C379;"> stream</span><span style="color: #D19A66;"> -c</span><span style="color: #98C379;"> fast</span><span style="color: #D19A66;"> -P -U</span><span style="color: #98C379;"> postgres</span></span></code></pre>
+<p>This creates the backup archive in <code>/tmp/pgbackup</code>:</p>
+<ul>
+<li><code>base.tar.gz</code></li>
+<li><code>pg_wal.tar.gz</code></li>
+<li><code>backup_manifest</code></li>
+</ul>
+<h3 id="restoring-a-pg-basebackup-archive">Restoring a <code>pg_basebackup</code> archive<a class="anchor" href="#restoring-a-pg-basebackup-archive" aria-label="Permalink to this heading">#</a></h3>
+<p>Delete the existing <code>PGDATA</code> directory and extract the tar archives:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">rm</span><span style="color: #D19A66;"> -rf</span><span style="color: #98C379;"> /var/lib/postgresql/16</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;">tar</span><span style="color: #D19A66;"> -xzf</span><span style="color: #98C379;"> /tmp/pgbackup/base.tar.gz</span><span style="color: #D19A66;"> -C</span><span style="color: #98C379;"> /var/lib/postgresql/16</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;">tar</span><span style="color: #D19A66;"> -xzf</span><span style="color: #98C379;"> /tmp/pgbackup/pg_wal.tar.gz</span><span style="color: #D19A66;"> -C</span><span style="color: #98C379;"> /var/lib/postgresql/16/pg_wal</span></span></code></pre>
+<p>Start the PostgreSQL server:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">pg_ctl</span><span style="color: #D19A66;"> -D</span><span style="color: #98C379;"> /var/lib/postgresql/16 start</span></span></code></pre><h2 id="logical-backups-pg-dump-pg-dumpall">Logical backups (<code>pg_dump</code> &amp; <code>pg_dumpall</code>)<a class="anchor" href="#logical-backups-pg-dump-pg-dumpall" aria-label="Permalink to this heading">#</a></h2>
+<p>A logical backup captures the database contents as SQL commands (or a compressed custom archive) that can recreate the schema and data from scratch.</p>
+<p>Logical backups are:</p>
+<ul>
+<li>Portable across PostgreSQL major versions and platforms.</li>
+<li>Human-readable (when using plain SQL).</li>
+<li>Ideal for small to medium databases or schema/table-level restores.</li>
+</ul>
+<h3 id="using-pg-dump-plain-sql">Using <code>pg_dump</code> (plain SQL)<a class="anchor" href="#using-pg-dump-plain-sql" aria-label="Permalink to this heading">#</a></h3>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">pg_dump</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span style="color: #D19A66;">  -h</span><span> &lt;</span><span style="color: #98C379;">your I</span><span>P&gt;</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span style="color: #D19A66;">  -U</span><span> &lt;</span><span style="color: #98C379;">your use</span><span>r&gt;</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span style="color: #D19A66;">  -F</span><span style="color: #98C379;"> p</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span style="color: #D19A66;">  --encoding=UTF8</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span style="color: #D19A66;">  --no-owner</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span style="color: #D19A66;">  --no-privileges</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span style="color: #D19A66;">  --blobs</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span style="color: #D19A66;">  --serializable-deferrable</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span style="color: #98C379;">  mydatabase</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span>  |</span><span style="color: #61AFEF;"> gzip</span><span> &gt;</span><span style="color: #98C379;"> mydatabase_</span><span>$(</span><span style="color: #61AFEF;">date</span><span style="color: #98C379;"> +%F</span><span>)</span><span style="color: #98C379;">.sql.gz</span></span></code></pre>
+<blockquote>
+<p><code>pg_dump</code> does not include cluster-wide roles and tablespaces — back those up separately with <code>pg_dumpall --globals-only</code>.</p>
+</blockquote>
+<table><thead><tr><th>Flag</th><th>Purpose</th><th>Why It Matters</th></tr></thead><tbody>
+<tr><td><code>-F p</code></td><td>Plain SQL format</td><td>Widely portable and readable</td></tr>
+<tr><td><code>--encoding=UTF8</code></td><td>Force UTF-8 output</td><td>Avoids locale/charset issues</td></tr>
+<tr><td><code>--no-owner</code></td><td>Skip ownership</td><td>Avoids permission mismatches</td></tr>
+<tr><td><code>--no-privileges</code></td><td>Skip GRANTs</td><td>Simplifies cross-environment restore</td></tr>
+<tr><td><code>--blobs</code></td><td>Include large objects</td><td>Ensures all data included</td></tr>
+<tr><td><code>--serializable-deferrable</code></td><td>Transaction-safe dump</td><td>Consistency for live systems</td></tr>
+<tr><td><code>--no-comments</code></td><td>Skip comments</td><td>Reduces noise, increases diffability</td></tr>
+</tbody></table>
+<p>Restore a gzipped plain SQL dump:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">gunzip</span><span style="color: #D19A66;"> -c</span><span style="color: #98C379;"> mydatabase_2025-10-29.sql.gz</span><span> |</span><span style="color: #61AFEF;"> psql</span><span style="color: #D19A66;"> -U</span><span style="color: #98C379;"> postgres</span><span style="color: #D19A66;"> -d</span><span style="color: #98C379;"> mydatabase</span></span></code></pre><h3 id="parallel-custom-directory-dumps-pg-restore">Parallel custom/directory dumps (<code>pg_restore</code>)<a class="anchor" href="#parallel-custom-directory-dumps-pg-restore" aria-label="Permalink to this heading">#</a></h3>
+<p>For larger databases, use <code>-Fc</code> (custom) or <code>-Fd</code> (directory) format so you can dump and restore in parallel:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">pg_dump</span><span style="color: #D19A66;"> -h</span><span style="color: #98C379;"> localhost</span><span style="color: #D19A66;"> -U</span><span style="color: #98C379;"> postgres</span><span style="color: #D19A66;"> -Fd -j 4 -f</span><span style="color: #98C379;"> mydb_dir mydb</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;">pg_restore</span><span style="color: #D19A66;"> -h</span><span style="color: #98C379;"> localhost</span><span style="color: #D19A66;"> -U</span><span style="color: #98C379;"> postgres</span><span style="color: #D19A66;"> -d</span><span style="color: #98C379;"> mydb</span><span style="color: #D19A66;"> -j 4 --clean --if-exists</span><span style="color: #98C379;"> mydb_dir</span></span></code></pre><h3 id="using-pg-dumpall">Using <code>pg_dumpall</code><a class="anchor" href="#using-pg-dumpall" aria-label="Permalink to this heading">#</a></h3>
+<p>Back up all databases and global objects (roles and tablespaces):</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">pg_dumpall</span><span style="color: #D19A66;"> -U</span><span style="color: #98C379;"> postgres</span><span> &gt;</span><span style="color: #98C379;"> full_backup.sql</span></span></code></pre>
+<p>Restore:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">psql</span><span style="color: #D19A66;"> -U</span><span style="color: #98C379;"> postgres</span><span style="color: #D19A66;"> -f</span><span style="color: #98C379;"> full_backup.sql</span></span></code></pre>
+<p>Back up only globals (roles and tablespaces), then dump individual databases separately for more granular control:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">pg_dumpall</span><span style="color: #D19A66;"> -U</span><span style="color: #98C379;"> postgres</span><span style="color: #D19A66;"> --globals-only</span><span> &gt;</span><span style="color: #98C379;"> globals.sql</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;">pg_dump</span><span style="color: #D19A66;"> -U</span><span style="color: #98C379;"> postgres mydb1</span><span> &gt;</span><span style="color: #98C379;"> mydb1.sql</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;">pg_dump</span><span style="color: #D19A66;"> -U</span><span style="color: #98C379;"> postgres mydb2</span><span> &gt;</span><span style="color: #98C379;"> mydb2.sql</span></span></code></pre>
+    </div>
+
+    <footer class="page-footer">
+            <div class="page-meta-row">
+                <a class="edit-link" href="https://github.com/nbari/dbre/edit/main/content/postgresql/operations/backups.md" target="_blank" rel="noopener noreferrer">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                    <span>Edit this page on GitHub</span>
+                </a>
+            </div>
+
+            <nav class="page-pagination" aria-label="Page navigation">
+                <a class="pagination-card pagination-prev" href="https://dbre.xyz/postgresql/operations/psqlrc/">
+                        <span class="pagination-label">← Previous</span>
+                        <span class="pagination-title">.psqlrc</span>
+                    </a>
+                <a class="pagination-card pagination-next" href="https://dbre.xyz/postgresql/operations/replication/">
+                        <span class="pagination-label">Next →</span>
+                        <span class="pagination-title">Replication Basics</span>
+                    </a>
+                </nav>
+            </footer>
+    
+        </article>
+    </main>
+</div>
+
+
+    <script type="text/javascript" src="https://dbre.xyz/elasticlunr.min.js" defer></script>
+    <script type="text/javascript" src="https://dbre.xyz/search_index.en.js" defer></script>
+<script type="text/javascript" src="https://dbre.xyz/js.js" defer></script>
+
+</body>
+</html>

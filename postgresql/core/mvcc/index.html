@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Database Reliability Engineering (DBRE) guides, runbooks, and best practices.">
+    <meta name="color-scheme" content="light dark">
+    <title>MVCC &amp; Transactions — DBRE.xyz</title>
+    <link rel="icon" href="https://dbre.xyz/favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+    <script>
+        (function() {
+            var stored = localStorage.getItem("dbre-theme");
+            var theme = stored || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+            document.documentElement.setAttribute("data-theme", theme);
+        })();
+    </script>
+    <link rel="stylesheet" href="https://dbre.xyz/main.css">
+</head>
+<body>
+
+<header class="mobile-header">
+    <button type="button" class="icon-btn" id="mobile-menu-btn" aria-label="Toggle navigation" aria-expanded="false">
+        <svg class="icon-menu" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <svg class="icon-close" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+    <a class="mobile-brand" href="https://dbre.xyz">
+        <img src="https://dbre.xyz/logo.svg" alt="DBRE.xyz">
+        </a>
+    <div class="mobile-actions">
+        <button type="button" class="icon-btn theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark theme">
+            <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+    </div>
+</header>
+
+<div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+<div class="layout"><aside class="sidebar" id="sidebar" aria-label="Documentation navigation">
+        <div class="sidebar-header">
+            <a class="site-logo" href="https://dbre.xyz">
+                <img src="https://dbre.xyz/logo.svg" alt="DBRE.xyz">
+                </a>
+            <button type="button" class="icon-btn theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark theme">
+                <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </button>
+        </div>
+
+        <div class="sidebar-search">
+            <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="search" type="search" placeholder="Search docs…" autocomplete="off" aria-label="Search documentation">
+            <kbd class="search-kbd">/</kbd>
+        </div>
+        <nav class="sidebar-nav" id="trees">
+            <div class="nav-group">
+                    <input class="tree-toggle" type="checkbox" id="sec-mariadb" checked>
+                    <label class="tree-toggle-label" for="sec-mariadb">
+                        <span>MariaDB</span>
+                        <svg class="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </label>
+
+                    <div class="subtree-wrap">
+                        <ul class="subtree">
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/mariadb/logical-backup/">Logical backup</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/mariadb/physical-backup/">Physical backup</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/mariadb/lock-wait-timeout/">Lock Wait Timeout</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/mariadb/prometheus/">Prometheus Metrics</a>
+
+                                    </li>
+                            </ul>
+                        </div>
+                </div>
+            <div class="nav-group">
+                    <input class="tree-toggle" type="checkbox" id="sec-postgresql" checked>
+                    <label class="tree-toggle-label" for="sec-postgresql">
+                        <span>PostgreSQL</span>
+                        <svg class="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </label>
+
+                    <div class="subtree-wrap">
+                        <div class="nav-subgroup">
+                                <input class="tree-toggle" type="checkbox" id="sub-postgresql-core-internals" checked>
+                                <label class="tree-toggle-sublabel is-active" for="sub-postgresql-core-internals">
+                                    <span>Core &amp; Internals</span>
+                                    <svg class="chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                                </label>
+
+                                <ul class="subtree subtree-nested">
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/architecture/">Architecture &amp; Processes</a>
+
+                                            </li>
+                                    <li class="nav-item active">
+                                            <a href="https://dbre.xyz/postgresql/core/mvcc/">MVCC &amp; Transactions</a>
+
+                                            
+                                                    <ul class="page-toc" id="toc">
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/core/mvcc/#how-mvcc-works">How MVCC works</a>
+                                                                </li>
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/core/mvcc/#isolation-levels">Isolation levels</a>
+                                                                </li>
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/core/mvcc/#long-running-transactions-idle-in-transaction">Long-running transactions &amp; idle in transaction</a>
+                                                                </li>
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/core/mvcc/#transaction-id-xid-wraparound">Transaction ID (XID) wraparound</a>
+                                                                </li>
+                                                        </ul>
+                                                </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/vacuum/">VACUUM &amp; Autovacuum</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/roles/">Roles &amp; Privileges</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/configuration/">Configuration &amp; Cluster Basics</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/connecting-objects/">Connecting &amp; Database Objects</a>
+
+                                            </li>
+                                    </ul>
+                            </div>
+                        <div class="nav-subgroup">
+                                <input class="tree-toggle" type="checkbox" id="sub-postgresql-operations-recovery">
+                                <label class="tree-toggle-sublabel" for="sub-postgresql-operations-recovery">
+                                    <span>Operations &amp; Recovery</span>
+                                    <svg class="chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                                </label>
+
+                                <ul class="subtree subtree-nested">
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/pitr/">Point-In-Time Recovery</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/restore-point/">pg_create_restore_point</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/upgrade/">Upgrade major version</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/extensions/">Extensions</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/psqlrc/">.psqlrc</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/backups/">Backups</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/replication/">Replication Basics</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/rsync/">Rsync Migration</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/timelines/">Timelines</a>
+
+                                            </li>
+                                    </ul>
+                            </div>
+                        <div class="nav-subgroup">
+                                <input class="tree-toggle" type="checkbox" id="sub-postgresql-observability-tuning">
+                                <label class="tree-toggle-sublabel" for="sub-postgresql-observability-tuning">
+                                    <span>Observability &amp; Tuning</span>
+                                    <svg class="chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                                </label>
+
+                                <ul class="subtree subtree-nested">
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/logging/">Logging &amp; Diagnostics</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/monitoring/">Statistics &amp; Monitoring</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/slow-queries/">Slow Queries</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/size/">Database Size</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/latency-connectivity/">Latency &amp; Connectivity</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/prometheus/">Prometheus Metrics</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/checkpoint/">Checkpoints &amp; WAL Tuning</a>
+
+                                            </li>
+                                    </ul>
+                            </div>
+                        </div>
+                </div>
+            <div class="nav-group">
+                    <input class="tree-toggle" type="checkbox" id="sec-valkey" checked>
+                    <label class="tree-toggle-label" for="sec-valkey">
+                        <span>Valkey</span>
+                        <svg class="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </label>
+
+                    <div class="subtree-wrap">
+                        <ul class="subtree">
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/valkey/persistence/">Persistence (RDB &amp; AOF)</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/valkey/memory-eviction/">Memory &amp; Eviction</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/valkey/diagnostics/">Diagnostics &amp; Slowlog</a>
+
+                                    </li>
+                            </ul>
+                        </div>
+                </div>
+            <div class="nav-group">
+                    <input class="tree-toggle" type="checkbox" id="sec-common" checked>
+                    <label class="tree-toggle-label" for="sec-common">
+                        <span>Common</span>
+                        <svg class="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </label>
+
+                    <div class="subtree-wrap">
+                        <ul class="subtree">
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/common/io/">I/O</a>
+
+                                    </li>
+                            </ul>
+                        </div>
+                </div>
+            </nav>
+    </aside>
+    <main class="main-content">
+        <div class="search-panel" id="search-panel" hidden>
+            <div class="search-panel-header">
+                <div class="search-results__header"></div>
+                <button type="button" class="search-clear-btn" id="search-clear-btn">Clear (Esc)</button>
+            </div>
+            <ul class="search-results__items"></ul>
+        </div>
+        <article class="prose" id="wrap">
+            
+    <header class="page-header">
+        <div class="page-breadcrumbs">
+                <a class="page-eyebrow" href="https://dbre.xyz/">DBRE.xyz</a>
+                        <span class="breadcrumb-sep">/</span><a class="page-eyebrow" href="https://dbre.xyz/postgresql/">PostgreSQL</a>
+                        <span class="breadcrumb-sep">/</span><a class="page-eyebrow" href="https://dbre.xyz/postgresql/core/">Core &amp; Internals</a>
+                        </div>
+        <h1 class="page-title">MVCC &amp; Transactions</h1>
+    </header>
+
+    <div class="page-body">
+        <p>PostgreSQL implements <strong>Multi-Version Concurrency Control (MVCC)</strong> so readers never block writers and writers never block readers. Instead of overwriting rows in place, <code>UPDATE</code> and <code>DELETE</code> create new row versions (tuples) and mark old versions invisible to future transactions.</p>
+<h2 id="how-mvcc-works">How MVCC works<a class="anchor" href="#how-mvcc-works" aria-label="Permalink to this heading">#</a></h2>
+<p>Every row version stores hidden system columns that determine visibility:</p>
+<ul>
+<li><strong><code>xmin</code></strong>: Transaction ID (XID) that inserted the tuple.</li>
+<li><strong><code>xmax</code></strong>: Transaction ID that deleted or updated the tuple (<code>0</code> if still live).</li>
+<li><strong><code>ctid</code></strong>: Physical location <code>(page, offset)</code> of the tuple on disk.</li>
+</ul>
+<p>Inspect tuple metadata on any table:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="sql"><span class="giallo-l"><span style="color: #C678DD;">SELECT</span><span> xmin, xmax, ctid, *</span></span>
+<span class="giallo-l"><span style="color: #C678DD;">FROM</span><span> my_table</span></span>
+<span class="giallo-l"><span style="color: #C678DD;">LIMIT</span><span style="color: #D19A66;"> 5</span><span>;</span></span></code></pre>
+<p>Because <code>UPDATE</code> writes a new tuple and leaves the old one behind until no active snapshot needs it, heavy update workloads generate <strong>dead tuples</strong> that must be reclaimed by <code>VACUUM</code>.</p>
+<div class="wal-demo" id="mvcc-demo" data-step="0">
+<div class="wal-demo-top">
+<div class="wal-demo-title">
+<span class="wal-demo-badge">Interactive</span>
+<span>How PostgreSQL MVCC Works</span>
+</div>
+<div class="wal-demo-controls">
+<button type="button" class="wal-btn" data-action="prev">← Prev</button>
+<button type="button" class="wal-btn wal-btn-primary" data-action="play">▶ Play</button>
+<button type="button" class="wal-btn" data-action="next">Next →</button>
+<button type="button" class="wal-btn" data-action="reset">Reset</button>
+</div>
+</div>
+<div class="wal-steps-bar" role="tablist" aria-label="MVCC steps">
+<button type="button" class="wal-step-pill is-active" data-goto="0">1. Initial Row</button>
+<button type="button" class="wal-step-pill" data-goto="1">2. TX B Updates</button>
+<button type="button" class="wal-step-pill" data-goto="2">3. TX A Reads</button>
+<button type="button" class="wal-step-pill" data-goto="3">4. TX B Commits</button>
+<button type="button" class="wal-step-pill" data-goto="4">5. Dead Tuple</button>
+</div>
+<div class="wal-stage">
+<svg class="wal-svg" viewBox="0 0 760 300" role="img" aria-label="PostgreSQL MVCC tuple versioning diagram">
+<defs>
+<marker id="mvcc-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+<path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" />
+</marker>
+</defs>
+<!-- Heap Page Zone -->
+<rect class="wal-zone" x="260" y="18" width="480" height="264" rx="10" />
+<text class="wal-zone-label" x="276" y="38">HEAP PAGE (accounts · Page 0)</text>
+<!-- Edges -->
+<path class="wal-edge" data-edge="txa-v1" d="M 212 88 L 288 98" marker-end="url(#mvcc-arrow)" />
+<path class="wal-edge" data-edge="txb-v1" d="M 212 204 L 288 122" marker-end="url(#mvcc-arrow)" />
+<path class="wal-edge" data-edge="txb-v2" d="M 212 216 L 288 216" marker-end="url(#mvcc-arrow)" />
+<path class="wal-edge" data-edge="txa-v2" d="M 212 102 L 288 198" marker-end="url(#mvcc-arrow)" />
+<!-- TX A (Reader) -->
+<g class="wal-node" data-node="txa">
+<rect x="20" y="48" width="190" height="82" rx="9" />
+<text class="wal-node-title" x="115" y="74">TX A (Reader)</text>
+<text class="wal-node-sub" data-status="txa" x="115" y="96">idle</text>
+<text class="wal-node-meta" data-meta="txa" x="115" y="114">snapshot: none</text>
+</g>
+<!-- TX B (Writer) -->
+<g class="wal-node" data-node="txb">
+<rect x="20" y="172" width="190" height="82" rx="9" />
+<text class="wal-node-title" x="115" y="198">TX B (Writer)</text>
+<text class="wal-node-sub" data-status="txb" x="115" y="220">idle</text>
+<text class="wal-node-meta" data-meta="txb" x="115" y="238">txid: 101</text>
+</g>
+<!-- Tuple v1 -->
+<g class="wal-node" data-node="v1">
+<rect x="292" y="56" width="424" height="86" rx="9" />
+<text class="wal-node-title" x="504" y="82">Tuple v1 · ctid (0,1) · id=1, balance=1000</text>
+<text class="wal-node-sub" data-status="v1" x="504" y="104">xmin = 100  |  xmax = 0</text>
+<text class="wal-node-meta" data-meta="v1" x="504" y="124">LIVE · visible to all</text>
+</g>
+<!-- Tuple v2 -->
+<g class="wal-node" data-node="v2">
+<rect x="292" y="174" width="424" height="86" rx="9" />
+<text class="wal-node-title" x="504" y="200">Tuple v2 · ctid (0,2) · id=1, balance=900</text>
+<text class="wal-node-sub" data-status="v2" x="504" y="222">(not created yet)</text>
+<text class="wal-node-meta" data-meta="v2" x="504" y="242">empty slot</text>
+</g>
+</svg>
+</div>
+<div class="wal-inspector">
+<div class="wal-explain">
+<div class="wal-explain-step" data-explain-step></div>
+<p class="wal-explain-text" data-explain-text></p>
+</div>
+<div class="wal-trace">
+<div class="wal-trace-header">Snapshot &amp; Visibility</div>
+<pre class="wal-trace-code" data-trace-code></pre>
+</div>
+</div>
+</div>
+<script>
+(function () {
+var root = document.getElementById("mvcc-demo");
+if (!root) return;
+var steps = [
+{
+label: "Step 1 of 5 · Single committed tuple on disk",
+text: "Row id=1 was inserted by committed TX 100. Its xmin is 100 and xmax is 0, so new snapshots see balance=1000.",
+trace: "Tuple v1 (0,1):\n  xmin=100 (COMMITTED), xmax=0\n  balance=1000 -> VISIBLE to new snapshots",
+activeNodes: ["v1"],
+dangerNodes: [],
+activeEdges: [],
+status: {
+txa: ["idle", "snapshot: none"],
+txb: ["idle", "ready"],
+v1: ["xmin = 100  |  xmax = 0", "LIVE · visible to all"],
+v2: ["(empty slot)", "not created yet"]
+}
+},
+{
+label: "Step 2 of 5 · TX B runs UPDATE (creates new tuple v2)",
+text: "PostgreSQL never overwrites rows in place. TX B (txid=101) stamps xmax=101 on v1 and appends a brand new tuple v2 with xmin=101 and balance=900 — still uncommitted.",
+trace: "TX B (txid=101)> BEGIN;\nTX B (txid=101)> UPDATE accounts SET balance=900 WHERE id=1;\n\nv1: xmin=100, xmax=101 (uncommitted)\nv2: xmin=101 (uncommitted), xmax=0",
+activeNodes: ["txb", "v1", "v2"],
+dangerNodes: [],
+activeEdges: ["txb-v1", "txb-v2"],
+status: {
+txa: ["idle", "snapshot: none"],
+txb: ["UPDATE balance=900", "txid 101 · UNCOMMITTED"],
+v1: ["xmin = 100  |  xmax = 101", "old version (locked by 101)"],
+v2: ["xmin = 101  |  xmax = 0", "NEW · uncommitted"]
+}
+},
+{
+label: "Step 3 of 5 · Concurrent plain SELECT reads without blocking",
+text: "TX A executes a plain SELECT while TX B holds the row lock. Because TX 101 is uncommitted, TX A skips v2 and reads v1 (1000) without waiting on TX B's row lock.",
+trace: "TX A> SELECT balance FROM accounts WHERE id=1;\n  check v1: xmin=100 OK, xmax=101 uncommitted -> VISIBLE\n  check v2: xmin=101 uncommitted -> SKIP\nResult: balance = 1000 (no row-lock wait)",
+activeNodes: ["txa", "v1"],
+dangerNodes: [],
+activeEdges: ["txa-v1"],
+status: {
+txa: ["SELECT -> 1000", "sees v1 (no lock wait!)"],
+txb: ["still open...", "txid 101 · UNCOMMITTED"],
+v1: ["xmin = 100  |  xmax = 101", "VISIBLE to TX A"],
+v2: ["xmin = 101  |  xmax = 0", "invisible to others"]
+}
+},
+{
+label: "Step 4 of 5 · TX B commits",
+text: "TX B runs COMMIT. PostgreSQL records txid=101 as committed in pg_xact (CLOG). Instantly, v2 becomes the live version for all new snapshots — no row rewrite needed.",
+trace: "TX B (txid=101)> COMMIT;\n\npg_xact[101] = COMMITTED\nv2 (balance=900) is now live for new queries",
+activeNodes: ["txb", "v2"],
+dangerNodes: [],
+activeEdges: ["txb-v2"],
+status: {
+txa: ["new snapshot ready", "READ COMMITTED"],
+txb: ["COMMIT -> OK", "txid 101 · COMMITTED"],
+v1: ["xmin = 100  |  xmax = 101", "superseded (dead soon)"],
+v2: ["xmin = 101  |  xmax = 0", "LIVE · visible to new TXs"]
+}
+},
+{
+label: "Step 5 of 5 · New reads see v2; v1 becomes eligible for cleanup",
+text: "New READ COMMITTED queries see v2 (900), while an older REPEATABLE READ snapshot could still see v1. Once no snapshot or replication slot needs txid=101, v1 is dead and reclaimable by HOT pruning or VACUUM.",
+trace: "TX A (new snapshot)> SELECT balance FROM accounts WHERE id=1;\n  check v1: xmax=101 committed -> invisible (dead once past horizon)\n  check v2: xmin=101 committed -> VISIBLE\nResult: balance = 900",
+activeNodes: ["txa", "v2"],
+dangerNodes: ["v1"],
+activeEdges: ["txa-v2"],
+status: {
+txa: ["SELECT -> 900", "reads v2"],
+txb: ["done", "txid 101 committed"],
+v1: ["xmin = 100  |  xmax = 101", "DEAD TUPLE -> needs VACUUM"],
+v2: ["xmin = 101  |  xmax = 0", "LIVE · current row"]
+}
+}
+];
+var current = 0;
+var timer = null;
+var pills = root.querySelectorAll(".wal-step-pill");
+var nodes = root.querySelectorAll("[data-node]");
+var edges = root.querySelectorAll("[data-edge]");
+var playBtn = root.querySelector('[data-action="play"]');
+var explainStep = root.querySelector("[data-explain-step]");
+var explainText = root.querySelector("[data-explain-text]");
+var traceCode = root.querySelector("[data-trace-code]");
+function render(idx) {
+current = (idx + steps.length) % steps.length;
+var st = steps[current];
+root.setAttribute("data-step", String(current));
+pills.forEach(function (p, i) { p.classList.toggle("is-active", i === current); });
+nodes.forEach(function (n) {
+var id = n.getAttribute("data-node");
+n.classList.toggle("is-active", st.activeNodes.indexOf(id) !== -1);
+n.classList.toggle("is-danger", st.dangerNodes.indexOf(id) !== -1);
+});
+edges.forEach(function (e) {
+e.classList.toggle("is-active", st.activeEdges.indexOf(e.getAttribute("data-edge")) !== -1);
+});
+Object.keys(st.status).forEach(function (k) {
+var s = root.querySelector('[data-status="' + k + '"]');
+var m = root.querySelector('[data-meta="' + k + '"]');
+if (s) s.textContent = st.status[k][0];
+if (m) m.textContent = st.status[k][1];
+});
+explainStep.textContent = st.label;
+explainText.textContent = st.text;
+traceCode.textContent = st.trace;
+}
+function stopPlay() {
+if (timer) { clearInterval(timer); timer = null; }
+if (playBtn) playBtn.textContent = "▶ Play";
+}
+root.addEventListener("click", function (e) {
+var btn = e.target.closest("button");
+if (!btn) return;
+var action = btn.getAttribute("data-action");
+var gotoStep = btn.getAttribute("data-goto");
+if (action === "prev") { stopPlay(); render(current - 1); }
+else if (action === "next") { stopPlay(); render(current + 1); }
+else if (action === "reset") { stopPlay(); render(0); }
+else if (action === "play") {
+if (timer) { stopPlay(); }
+else {
+if (current === steps.length - 1) render(0);
+playBtn.textContent = "⏸ Pause";
+timer = setInterval(function () {
+if (current === steps.length - 1) { stopPlay(); return; }
+render(current + 1);
+}, 2800);
+}
+} else if (gotoStep !== null) {
+stopPlay();
+render(parseInt(gotoStep, 10));
+}
+});
+render(0);
+})();
+</script>
+<h2 id="isolation-levels">Isolation levels<a class="anchor" href="#isolation-levels" aria-label="Permalink to this heading">#</a></h2>
+<p>PostgreSQL supports three effective isolation levels (default: <code>READ COMMITTED</code>):</p>
+<table><thead><tr><th>Isolation Level</th><th>Dirty Read</th><th>Non-Repeatable Read</th><th>Phantom Read</th><th>Serialization Anomaly</th></tr></thead><tbody>
+<tr><td><code>READ COMMITTED</code> <em>(default)</em></td><td>No</td><td>Possible</td><td>Possible</td><td>Possible</td></tr>
+<tr><td><code>REPEATABLE READ</code></td><td>No</td><td>No</td><td>No <em>(in PG)</em></td><td>Possible</td></tr>
+<tr><td><code>SERIALIZABLE</code></td><td>No</td><td>No</td><td>No</td><td>No</td></tr>
+</tbody></table>
+<p>Check or set the isolation level:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="sql"><span class="giallo-l"><span>SHOW default_transaction_isolation;</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span style="color: #C678DD;">BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ</span><span>;</span></span>
+<span class="giallo-l"><span style="color: #7F848E;font-style: italic;">-- queries see a consistent snapshot from the first statement</span></span>
+<span class="giallo-l"><span style="color: #C678DD;">COMMIT</span><span>;</span></span></code></pre><h2 id="long-running-transactions-idle-in-transaction">Long-running transactions &amp; <code>idle in transaction</code><a class="anchor" href="#long-running-transactions-idle-in-transaction" aria-label="Permalink to this heading">#</a></h2>
+<p>A transaction left open holds back the cluster's visibility horizon (<code>xmin</code>), preventing <code>VACUUM</code> from reclaiming dead tuples across <strong>all</strong> tables — even tables the transaction never touched.</p>
+<p>Find long-running or stuck transactions:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="sql"><span class="giallo-l"><span style="color: #C678DD;">SELECT</span></span>
+<span class="giallo-l"><span>  pid,</span></span>
+<span class="giallo-l"><span>  usename,</span></span>
+<span class="giallo-l"><span style="color: #C678DD;">  state</span><span>,</span></span>
+<span class="giallo-l"><span style="color: #C678DD;">  now</span><span>() - xact_start </span><span style="color: #C678DD;">AS</span><span> xact_age,</span></span>
+<span class="giallo-l"><span style="color: #C678DD;">  now</span><span>() - state_change </span><span style="color: #C678DD;">AS</span><span> state_age,</span></span>
+<span class="giallo-l"><span style="color: #56B6C2;">  left</span><span>(query, </span><span style="color: #D19A66;">100</span><span>) </span><span style="color: #C678DD;">AS</span><span> query</span></span>
+<span class="giallo-l"><span style="color: #C678DD;">FROM</span><span> pg_stat_activity</span></span>
+<span class="giallo-l"><span style="color: #C678DD;">WHERE</span><span> xact_start </span><span style="color: #C678DD;">IS NOT NULL</span></span>
+<span class="giallo-l"><span style="color: #C678DD;">ORDER BY</span><span> xact_age </span><span style="color: #C678DD;">DESC</span><span>;</span></span></code></pre>
+<p>Protect against forgotten sessions in <code>postgresql.conf</code>:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="ini"><span class="giallo-l"><span style="color: #C678DD;">idle_in_transaction_session_timeout</span><span> =</span><span style="color: #98C379;"> &#39;5min&#39;</span></span></code></pre><h2 id="transaction-id-xid-wraparound">Transaction ID (XID) wraparound<a class="anchor" href="#transaction-id-xid-wraparound" aria-label="Permalink to this heading">#</a></h2>
+<p>PostgreSQL uses a 32-bit transaction ID counter (~4 billion XIDs, ~2 billion in the past/future). Old tuples must be <strong>frozen</strong> by <code>VACUUM</code> before a database's age approaches 2 billion, otherwise PostgreSQL shuts down writes to prevent data loss.</p>
+<p>Monitor XID age per database:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="sql"><span class="giallo-l"><span style="color: #C678DD;">SELECT</span></span>
+<span class="giallo-l"><span>  datname,</span></span>
+<span class="giallo-l"><span>  age(datfrozenxid) </span><span style="color: #C678DD;">AS</span><span> xid_age,</span></span>
+<span class="giallo-l"><span style="color: #56B6C2;">  round</span><span>(</span><span style="color: #D19A66;">100</span><span>.</span><span style="color: #D19A66;">0</span><span> * age(datfrozenxid) /</span><span style="color: #D19A66;"> 2147483647</span><span>, </span><span style="color: #D19A66;">2</span><span>) </span><span style="color: #C678DD;">AS</span><span> pct_towards_wraparound</span></span>
+<span class="giallo-l"><span style="color: #C678DD;">FROM</span><span> pg_database</span></span>
+<span class="giallo-l"><span style="color: #C678DD;">ORDER BY</span><span> xid_age </span><span style="color: #C678DD;">DESC</span><span>;</span></span></code></pre>
+<blockquote>
+<p>Alert well before <code>age(datfrozenxid)</code> reaches <code>1,000,000,000</code> (50%) so you have plenty of time to investigate blocked autovacuum workers.</p>
+</blockquote>
+
+    </div>
+
+    <footer class="page-footer">
+            <div class="page-meta-row">
+                <a class="edit-link" href="https://github.com/nbari/dbre/edit/main/content/postgresql/core/mvcc.md" target="_blank" rel="noopener noreferrer">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                    <span>Edit this page on GitHub</span>
+                </a>
+            </div>
+
+            <nav class="page-pagination" aria-label="Page navigation">
+                <a class="pagination-card pagination-prev" href="https://dbre.xyz/postgresql/core/architecture/">
+                        <span class="pagination-label">← Previous</span>
+                        <span class="pagination-title">Architecture &amp; Processes</span>
+                    </a>
+                <a class="pagination-card pagination-next" href="https://dbre.xyz/postgresql/core/vacuum/">
+                        <span class="pagination-label">Next →</span>
+                        <span class="pagination-title">VACUUM &amp; Autovacuum</span>
+                    </a>
+                </nav>
+            </footer>
+    
+        </article>
+    </main>
+</div>
+
+
+    <script type="text/javascript" src="https://dbre.xyz/elasticlunr.min.js" defer></script>
+    <script type="text/javascript" src="https://dbre.xyz/search_index.en.js" defer></script>
+<script type="text/javascript" src="https://dbre.xyz/js.js" defer></script>
+
+</body>
+</html>

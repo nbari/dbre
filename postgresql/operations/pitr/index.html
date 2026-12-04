@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Database Reliability Engineering (DBRE) guides, runbooks, and best practices.">
+    <meta name="color-scheme" content="light dark">
+    <title>Point-In-Time Recovery — DBRE.xyz</title>
+    <link rel="icon" href="https://dbre.xyz/favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+    <script>
+        (function() {
+            var stored = localStorage.getItem("dbre-theme");
+            var theme = stored || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+            document.documentElement.setAttribute("data-theme", theme);
+        })();
+    </script>
+    <link rel="stylesheet" href="https://dbre.xyz/main.css">
+</head>
+<body>
+
+<header class="mobile-header">
+    <button type="button" class="icon-btn" id="mobile-menu-btn" aria-label="Toggle navigation" aria-expanded="false">
+        <svg class="icon-menu" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <svg class="icon-close" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+    <a class="mobile-brand" href="https://dbre.xyz">
+        <img src="https://dbre.xyz/logo.svg" alt="DBRE.xyz">
+        </a>
+    <div class="mobile-actions">
+        <button type="button" class="icon-btn theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark theme">
+            <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+    </div>
+</header>
+
+<div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+<div class="layout"><aside class="sidebar" id="sidebar" aria-label="Documentation navigation">
+        <div class="sidebar-header">
+            <a class="site-logo" href="https://dbre.xyz">
+                <img src="https://dbre.xyz/logo.svg" alt="DBRE.xyz">
+                </a>
+            <button type="button" class="icon-btn theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark theme">
+                <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </button>
+        </div>
+
+        <div class="sidebar-search">
+            <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="search" type="search" placeholder="Search docs…" autocomplete="off" aria-label="Search documentation">
+            <kbd class="search-kbd">/</kbd>
+        </div>
+        <nav class="sidebar-nav" id="trees">
+            <div class="nav-group">
+                    <input class="tree-toggle" type="checkbox" id="sec-mariadb" checked>
+                    <label class="tree-toggle-label" for="sec-mariadb">
+                        <span>MariaDB</span>
+                        <svg class="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </label>
+
+                    <div class="subtree-wrap">
+                        <ul class="subtree">
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/mariadb/logical-backup/">Logical backup</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/mariadb/physical-backup/">Physical backup</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/mariadb/lock-wait-timeout/">Lock Wait Timeout</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/mariadb/prometheus/">Prometheus Metrics</a>
+
+                                    </li>
+                            </ul>
+                        </div>
+                </div>
+            <div class="nav-group">
+                    <input class="tree-toggle" type="checkbox" id="sec-postgresql" checked>
+                    <label class="tree-toggle-label" for="sec-postgresql">
+                        <span>PostgreSQL</span>
+                        <svg class="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </label>
+
+                    <div class="subtree-wrap">
+                        <div class="nav-subgroup">
+                                <input class="tree-toggle" type="checkbox" id="sub-postgresql-core-internals">
+                                <label class="tree-toggle-sublabel" for="sub-postgresql-core-internals">
+                                    <span>Core &amp; Internals</span>
+                                    <svg class="chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                                </label>
+
+                                <ul class="subtree subtree-nested">
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/architecture/">Architecture &amp; Processes</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/mvcc/">MVCC &amp; Transactions</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/vacuum/">VACUUM &amp; Autovacuum</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/roles/">Roles &amp; Privileges</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/configuration/">Configuration &amp; Cluster Basics</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/connecting-objects/">Connecting &amp; Database Objects</a>
+
+                                            </li>
+                                    </ul>
+                            </div>
+                        <div class="nav-subgroup">
+                                <input class="tree-toggle" type="checkbox" id="sub-postgresql-operations-recovery" checked>
+                                <label class="tree-toggle-sublabel is-active" for="sub-postgresql-operations-recovery">
+                                    <span>Operations &amp; Recovery</span>
+                                    <svg class="chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                                </label>
+
+                                <ul class="subtree subtree-nested">
+                                    <li class="nav-item active">
+                                            <a href="https://dbre.xyz/postgresql/operations/pitr/">Point-In-Time Recovery</a>
+
+                                            
+                                                    <ul class="page-toc" id="toc">
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/operations/pitr/#stop-postgresql">Stop Postgresql</a>
+                                                                </li>
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/operations/pitr/#remove-pgdata">Remove PGDATA</a>
+                                                                </li>
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/operations/pitr/#restore-target-action-pause">Restore (--target-action=pause)</a>
+                                                                <ul>
+                                                                        <li><a href="https://dbre.xyz/postgresql/operations/pitr/#lsn">LSN</a></li>
+                                                                        </ul>
+                                                                </li>
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/operations/pitr/#pg-ctl">pg_ctl</a>
+                                                                </li>
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/operations/pitr/#recovery-target-time">recovery_target_time</a>
+                                                                </li>
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/operations/pitr/#pg-promote">pg_promote</a>
+                                                                </li>
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/operations/pitr/#start-postgresql">Start Postgresql</a>
+                                                                </li>
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/operations/pitr/#patroni">Patroni</a>
+                                                                </li>
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/operations/pitr/#archive">Archive</a>
+                                                                </li>
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/operations/pitr/#timelines">timelines</a>
+                                                                </li>
+                                                        </ul>
+                                                </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/restore-point/">pg_create_restore_point</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/upgrade/">Upgrade major version</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/extensions/">Extensions</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/psqlrc/">.psqlrc</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/backups/">Backups</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/replication/">Replication Basics</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/rsync/">Rsync Migration</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/timelines/">Timelines</a>
+
+                                            </li>
+                                    </ul>
+                            </div>
+                        <div class="nav-subgroup">
+                                <input class="tree-toggle" type="checkbox" id="sub-postgresql-observability-tuning">
+                                <label class="tree-toggle-sublabel" for="sub-postgresql-observability-tuning">
+                                    <span>Observability &amp; Tuning</span>
+                                    <svg class="chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                                </label>
+
+                                <ul class="subtree subtree-nested">
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/logging/">Logging &amp; Diagnostics</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/monitoring/">Statistics &amp; Monitoring</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/slow-queries/">Slow Queries</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/size/">Database Size</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/latency-connectivity/">Latency &amp; Connectivity</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/prometheus/">Prometheus Metrics</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/checkpoint/">Checkpoints &amp; WAL Tuning</a>
+
+                                            </li>
+                                    </ul>
+                            </div>
+                        </div>
+                </div>
+            <div class="nav-group">
+                    <input class="tree-toggle" type="checkbox" id="sec-valkey" checked>
+                    <label class="tree-toggle-label" for="sec-valkey">
+                        <span>Valkey</span>
+                        <svg class="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </label>
+
+                    <div class="subtree-wrap">
+                        <ul class="subtree">
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/valkey/persistence/">Persistence (RDB &amp; AOF)</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/valkey/memory-eviction/">Memory &amp; Eviction</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/valkey/diagnostics/">Diagnostics &amp; Slowlog</a>
+
+                                    </li>
+                            </ul>
+                        </div>
+                </div>
+            <div class="nav-group">
+                    <input class="tree-toggle" type="checkbox" id="sec-common" checked>
+                    <label class="tree-toggle-label" for="sec-common">
+                        <span>Common</span>
+                        <svg class="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </label>
+
+                    <div class="subtree-wrap">
+                        <ul class="subtree">
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/common/io/">I/O</a>
+
+                                    </li>
+                            </ul>
+                        </div>
+                </div>
+            </nav>
+    </aside>
+    <main class="main-content">
+        <div class="search-panel" id="search-panel" hidden>
+            <div class="search-panel-header">
+                <div class="search-results__header"></div>
+                <button type="button" class="search-clear-btn" id="search-clear-btn">Clear (Esc)</button>
+            </div>
+            <ul class="search-results__items"></ul>
+        </div>
+        <article class="prose" id="wrap">
+            
+    <header class="page-header">
+        <div class="page-breadcrumbs">
+                <a class="page-eyebrow" href="https://dbre.xyz/">DBRE.xyz</a>
+                        <span class="breadcrumb-sep">/</span><a class="page-eyebrow" href="https://dbre.xyz/postgresql/">PostgreSQL</a>
+                        <span class="breadcrumb-sep">/</span><a class="page-eyebrow" href="https://dbre.xyz/postgresql/operations/">Operations &amp; Recovery</a>
+                        </div>
+        <h1 class="page-title">Point-In-Time Recovery</h1>
+    </header>
+
+    <div class="page-body">
+        <p>Point-In-Time Recovery (PITR) in PostgreSQL together with
+<a rel="external" href="https://pgbackrest.org">pgbackrest</a> allows you to restore a database to a
+specific point in time.</p>
+<p>This examples shows how to do an "interactive" backup, the first checkpoint is
+<code>2024-06-17 09:18:22+00</code>, multiple records inserted after that time, but we
+want to go back to that specific time to find if there is the required data</p>
+<blockquote>
+<p>if timezone is omitted, local time is assumed, for UTC use +00</p>
+</blockquote>
+<h2 id="stop-postgresql">Stop Postgresql<a class="anchor" href="#stop-postgresql" aria-label="Permalink to this heading">#</a></h2>
+<p>First you need to stop postgres:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">systemctl</span><span style="color: #98C379;"> stop postgresql.service</span></span></code></pre>
+<blockquote>
+<p>this varies depending on your operating system here I am using <a rel="external" href="https://www.debian.org/News/2023/20230610">Debian 12</a></p>
+</blockquote>
+<h2 id="remove-pgdata">Remove PGDATA<a class="anchor" href="#remove-pgdata" aria-label="Permalink to this heading">#</a></h2>
+<p>Now remove the PGDATA directory, in my case:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">rm</span><span style="color: #D19A66;"> -rf</span><span style="color: #98C379;"> /db/16</span></span></code></pre><h2 id="restore-target-action-pause">Restore (--target-action=pause)<a class="anchor" href="#restore-target-action-pause" aria-label="Permalink to this heading">#</a></h2>
+<p>Perform the initially recovery with <a rel="external" href="https://pgbackrest.org/user-guide.html#restore">pgbackrest restore</a>, restore to the
+desired point in time, but it is important to set <code>--target-action=pause</code> so
+recovery pauses once the target is reached instead of promoting the node:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">pgbackrest</span><span style="color: #D19A66;"> --stanza=standalone</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span>--delta</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span>--log-level-console=info</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span>--type=time</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span>--target=</span><span style="color: #98C379;">&quot;2024-06-17 09:18:22+00&quot;</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span>--target-action=pause</span><span style="color: #98C379;"> restore</span></span></code></pre><h3 id="lsn">LSN<a class="anchor" href="#lsn" aria-label="Permalink to this heading">#</a></h3>
+<p>In case you want to restore to an LSN (output of select pg_switch_wal();) you can use:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">pgbackrest</span><span style="color: #D19A66;"> --stanza=standalone</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span>--delta</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span>--log-level-console=info</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span>--type=lsn</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span>--target=</span><span style="color: #98C379;">&quot;19/EC000000&quot;</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span>--target-action=pause</span><span style="color: #98C379;"> restore</span></span></code></pre>
+<p>This will output something like this:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">$</span><span style="color: #98C379;"> pgbackrest</span><span style="color: #D19A66;"> --stanza=standalone --delta --log-level-console=info --type=time --target=</span><span style="color: #98C379;">&quot;2024-06-17 09:18:22+00&quot;</span><span style="color: #D19A66;"> --target-action=pause</span><span style="color: #98C379;"> restore</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;">2024-06-18</span><span style="color: #98C379;"> 16:21:02.983 P00   INFO: restore command begin 2.52:</span><span style="color: #D19A66;"> --delta --exec-id=721872-e8f6a592 --log-level-console=info --log-path=/db/pgbackrest/log --pg1-path=/db/16 --process-max=3 --repo1-cipher-pass=</span><span>&lt;</span><span style="color: #D19A66;">redacted</span><span>&gt;</span><span style="color: #D19A66;"> --repo1-cipher-type=aes-256-cbc --repo1-path=/repo1 --repo1-s3-bucket=pg16 --repo1-s3-endpoint=my-s3-endpoint --repo1-s3-key=</span><span>&lt;</span><span style="color: #D19A66;">redacted</span><span>&gt;</span><span style="color: #D19A66;"> --repo1-s3-key-secret=</span><span>&lt;</span><span style="color: #D19A66;">redacted</span><span>&gt;</span><span style="color: #D19A66;"> --repo1-s3-region=region --no-repo1-storage-verify-tls --repo1-type=s3 --spool-path=/db/pgbackrest/spool --stanza=standalone --target=</span><span style="color: #98C379;">&quot;2024-06-17 09:18:22+00&quot;</span><span style="color: #D19A66;"> --target-action=pause --type=time</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;">WARN:</span><span style="color: #D19A66;"> --delta</span><span style="color: #98C379;"> or</span><span style="color: #D19A66;"> --force</span><span style="color: #98C379;"> specified but unable to find &#39;PG_VERSION&#39; or &#39;backup.manifest&#39; in &#39;/db/16&#39; to confirm that this is a valid</span><span style="color: #E06C75;"> $PGDATA</span><span style="color: #98C379;"> directory.</span><span style="color: #D19A66;"> --delta</span><span style="color: #98C379;"> and</span><span style="color: #D19A66;"> --force</span><span style="color: #98C379;"> have been disabled and if any files exist in the destination directories the restore will be aborted.</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;">2024-06-18</span><span style="color: #98C379;"> 16:21:03.398 P00   INFO: repo1: restore backup set 20240612-190741F_20240615-101611I, recovery will start at 2024-06-15 10:16:11</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;">2024-06-18</span><span style="color: #98C379;"> 16:21:46.235 P00   INFO: write updated /db/16/postgresql.auto.conf</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;">2024-06-18</span><span style="color: #98C379;"> 16:21:46.240 P00   INFO: restore global/pg_control</span><span> (performed</span><span style="color: #98C379;"> last to ensure aborted restores cannot be started</span><span>)</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;">2024-06-18</span><span style="color: #98C379;"> 16:21:46.240 P00   INFO: restore size = 29.6MB, file total =</span><span style="color: #D19A66;"> 1270</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;">2024-06-18</span><span style="color: #98C379;"> 16:21:46.241 P00   INFO: restore command end: completed successfully</span><span> (43260ms)</span></span></code></pre><h2 id="pg-ctl">pg_ctl<a class="anchor" href="#pg-ctl" aria-label="Permalink to this heading">#</a></h2>
+<p>Start using <code>pg_ctl -D PGDATA start</code></p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">/usr/lib/postgresql/16/bin/pg_ctl</span><span style="color: #D19A66;"> -D</span><span style="color: #98C379;"> /db/16 start</span></span></code></pre>
+<p>In the Postgres logs, you can check that WAL replay paused once the configured recovery target was reached:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="plain"><span class="giallo-l"><span>024-06-18 16:24:19.279 P00   INFO: found 00000001000000000000008B in the archive asynchronously</span></span>
+<span class="giallo-l"><span>2024-06-18 16:24:19.279 P00   INFO: archive-get command end: completed successfully (2ms)</span></span>
+<span class="giallo-l"><span>time=2024-06-18 16:24:19 UTC, pid=721892 LOG:  restored log file &quot;00000001000000000000008B&quot; from archive</span></span>
+<span class="giallo-l"><span>time=2024-06-18 16:24:19 UTC, pid=721892 LOG:  recovery stopping before commit of transaction 2996, time 2024-06-17 14:24:18.691936+00</span></span>
+<span class="giallo-l"><span>time=2024-06-18 16:24:19 UTC, pid=721892 LOG:  pausing at the end of recovery</span></span>
+<span class="giallo-l"><span>time=2024-06-18 16:24:19 UTC, pid=721892 HINT:  Execute pg_wal_replay_resume() to promote.</span></span></code></pre>
+<p>You can also verify WAL reply is paused by checking the output of the function <code>pg_is_wal_replay_paused</code>, for example:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">$</span><span style="color: #98C379;"> psql</span><span style="color: #D19A66;"> -c</span><span style="color: #98C379;"> &quot;SELECT pg_is_wal_replay_paused();&quot;</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;"> pg_is_wal_replay_paused</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;">-------------------------</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;"> t</span></span>
+<span class="giallo-l"><span>(</span><span style="color: #61AFEF;">1</span><span style="color: #98C379;"> row</span><span>)</span></span></code></pre>
+<p>Connect and check if your data is at the desired state, if not, set a new recovery target <code>recovery_target_time</code>, then restart Postgres.</p>
+<p>To check the current recovery_target_time:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">$</span><span style="color: #98C379;"> psql</span><span style="color: #D19A66;"> -c</span><span style="color: #98C379;"> &quot;show recovery_target_time&quot;</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;">  recovery_target_time</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;">------------------------</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;"> 2024-06-17</span><span style="color: #98C379;"> 09:18:22+00</span></span>
+<span class="giallo-l"><span>(</span><span style="color: #61AFEF;">1</span><span style="color: #98C379;"> row</span><span>)</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>(</span><span style="color: #61AFEF;">1</span><span style="color: #98C379;"> row</span><span>)</span></span></code></pre><h2 id="recovery-target-time">recovery_target_time<a class="anchor" href="#recovery-target-time" aria-label="Permalink to this heading">#</a></h2>
+<p>To set a new target:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">psql</span><span style="color: #D19A66;"> -c</span><span style="color: #98C379;"> &quot;ALTER SYSTEM SET recovery_target_time TO &#39;2024-06-17 09:30:00+00&#39;&quot;</span></span></code></pre>
+<p>This will modify the <code>postgresql.auto.conf</code>:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">$</span><span style="color: #98C379;"> cat /db/16/postgresql.auto.conf</span></span>
+<span class="giallo-l"><span style="color: #7F848E;font-style: italic;"># Do not edit this file manually!</span></span>
+<span class="giallo-l"><span style="color: #7F848E;font-style: italic;"># It will be overwritten by the ALTER SYSTEM command.</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;">restore_command</span><span style="color: #98C379;"> = &#39;pgbackrest --stanza=standalone archive-get %f &quot;%p&quot;&#39;</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;">recovery_target_time</span><span style="color: #98C379;"> = &#39;2024-06-17 09:30:00+00&#39;</span></span></code></pre>
+<p>Now, restart postgres:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">$</span><span style="color: #98C379;"> /usr/lib/postgresql/16/bin/pg_ctl</span><span style="color: #D19A66;"> -D</span><span style="color: #98C379;"> /db/16 restart</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;">waiting</span><span style="color: #98C379;"> for server to shut down.... done</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;">server</span><span style="color: #98C379;"> stopped</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;">waiting</span><span style="color: #98C379;"> for server to start....time=2024-06-18 17:13:37 UTC, pid=</span><span style="color: #D19A66;">723863</span><span style="color: #98C379;"> LOG:  redirecting log output to logging collector process</span></span>
+<span class="giallo-l"><span style="color: #E06C75;">time</span><span style="color: #56B6C2;">=</span><span style="color: #98C379;">2024-06-18</span><span style="color: #61AFEF;"> 17:13:37</span><span style="color: #98C379;"> UTC, pid=</span><span style="color: #D19A66;">723863</span><span style="color: #98C379;"> HINT:  Future log output will appear in directory &quot;/db/log&quot;.</span></span>
+<span class="giallo-l"><span style="color: #56B6C2;">.</span><span style="color: #98C379;"> done</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;">server</span><span style="color: #98C379;"> started</span></span></code></pre>
+<p>If data is not at the desired point, set a new <code>recovery_target_time</code> and repeat previous steps.</p>
+<h2 id="pg-promote">pg_promote<a class="anchor" href="#pg-promote" aria-label="Permalink to this heading">#</a></h2>
+<p>When data is at the desired point, promote Postgres to primary:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">$</span><span style="color: #98C379;"> psql</span><span style="color: #D19A66;"> -c</span><span style="color: #98C379;"> &quot;SELECT pg_promote();&quot;</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;"> pg_promote</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;">------------</span></span>
+<span class="giallo-l"><span style="color: #61AFEF;"> t</span></span>
+<span class="giallo-l"><span>(</span><span style="color: #61AFEF;">1</span><span style="color: #98C379;"> row</span><span>)</span></span></code></pre>
+<p>And you can now stop postgres with:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">/usr/lib/postgresql/16/bin/pg_ctl</span><span style="color: #D19A66;"> -D</span><span style="color: #98C379;"> /db/16 stop</span></span></code></pre><h2 id="start-postgresql">Start Postgresql<a class="anchor" href="#start-postgresql" aria-label="Permalink to this heading">#</a></h2>
+<p>Start now using:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">systemctl</span><span style="color: #98C379;"> start postgresql.service</span></span></code></pre><h2 id="patroni">Patroni<a class="anchor" href="#patroni" aria-label="Permalink to this heading">#</a></h2>
+<p>Stop all nodes in your cluster and follow the restore procedure in node 1 after
+you are at the desired point promote the server and then start
+<a rel="external" href="https://github.com/patroni/patroni">Patroni</a> so that it can take the
+management over.</p>
+<h2 id="archive">Archive<a class="anchor" href="#archive" aria-label="Permalink to this heading">#</a></h2>
+<p>In <code>postgresql.conf</code> check this options:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="toml"><span class="giallo-l"><span style="color: #E06C75;">archive_command</span><span> =</span><span style="color: #98C379;"> &#39;pgbackrest --config=/etc/pgbackrest/pgbackrest.conf --stanza=&lt;stanza_name&gt; archive-push %p&#39;</span></span>
+<span class="giallo-l"><span style="color: #E06C75;">archive_mode</span><span> = o</span><span style="color: #FFFFFF;">n</span></span>
+<span class="giallo-l"><span style="color: #E06C75;">archive_timeout</span><span> =</span><span style="color: #D19A66;"> 300</span></span></code></pre>
+<p>To archive manually switching WAL files ensures that the current WAL file is completed and archived promptly:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">psql</span><span style="color: #D19A66;"> -c</span><span style="color: #98C379;"> &quot;select *, current_timestamp from pg_switch_wal()&quot;</span><span>;</span></span></code></pre><h2 id="timelines">timelines<a class="anchor" href="#timelines" aria-label="Permalink to this heading">#</a></h2>
+<p>If you restore multiple times it could happen that you are in a different
+timeline, to check the current timeline, you can use <code>pgbcakrest info</code> or also <code>pgbackres repo-ls archive</code>, for example this is the output of <code>pgbackrest info</code>:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="plain"><span class="giallo-l"><span>full backup: 20250119-125503F</span></span>
+<span class="giallo-l"><span>     timestamp start/stop: 2025-01-19 12:55:03+01 / 2025-01-19 12:56:26+01</span></span>
+<span class="giallo-l"><span>     wal start/stop: 0000002D000001160000006C / 0000002D000001160000006D</span></span>
+<span class="giallo-l"><span>     database size: 28.8GB, database backup size: 28.8GB</span></span>
+<span class="giallo-l"><span>     repo1: backup size: 5.0GB</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span> diff backup: 20250119-125503F_20250120-125503D</span></span>
+<span class="giallo-l"><span>     timestamp start/stop: 2025-01-20 12:55:03+01 / 2025-01-20 12:56:07+01</span></span>
+<span class="giallo-l"><span>     wal start/stop: 0000002D000001170000009A / 0000002D000001170000009B</span></span>
+<span class="giallo-l"><span>     database size: 28.8GB, database backup size: 3.4GB</span></span>
+<span class="giallo-l"><span>     repo1: backup size: 365.3MB</span></span>
+<span class="giallo-l"><span>     backup reference total: 1 full</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span> diff backup: 20250119-125503F_20250121-125503D</span></span>
+<span class="giallo-l"><span>     timestamp start/stop: 2025-01-21 12:55:03+01 / 2025-01-21 12:56:13+01</span></span>
+<span class="giallo-l"><span>     wal start/stop: 0000002D00000118000000B5 / 0000002D00000118000000B6</span></span>
+<span class="giallo-l"><span>     database size: 28.9GB, database backup size: 3.4GB</span></span>
+<span class="giallo-l"><span>     repo1: backup size: 418.9MB</span></span>
+<span class="giallo-l"><span>     backup reference total: 1 full</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span> diff backup: 20250119-125503F_20250122-015503D</span></span>
+<span class="giallo-l"><span>     timestamp start/stop: 2025-01-22 01:55:03+01 / 2025-01-22 01:57:28+01</span></span>
+<span class="giallo-l"><span>     wal start/stop: 0000002E000001190000004E / 0000002E000001190000004F</span></span>
+<span class="giallo-l"><span>     database size: 28.9GB, database backup size: 3.5GB</span></span>
+<span class="giallo-l"><span>     repo1: backup size: 661.8MB</span></span>
+<span class="giallo-l"><span>     backup reference total: 1 full</span></span>
+<span class="giallo-l"></span></code></pre>
+<p>If you would like to restore to <code>2025-01-22 09:55:22.716307+00</code> the timeline is <code>2E</code> and the LSN is <code>0000002E000001190000004F</code>, but to use it in pgbackrest you need to use <code>46</code> the decimal value, so you could use something like:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">pgbackrest</span><span style="color: #D19A66;"> --stanza=standalone</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span>--delta</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span>--log-level-console=info</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span>--type=time</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span>--target=</span><span style="color: #98C379;">&quot;2024-06-17 09:18:22+00&quot;</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span>--target-timeline=46</span><span style="color: #56B6C2;"> \</span></span>
+<span class="giallo-l"><span>--target-action=pause</span><span style="color: #98C379;"> restore</span></span></code></pre>
+<blockquote>
+<p>the <code>--target=timeline=46</code> is the decimal value of the timeline <code>2E</code></p>
+</blockquote>
+
+    </div>
+
+    <footer class="page-footer">
+            <div class="page-meta-row">
+                <a class="edit-link" href="https://github.com/nbari/dbre/edit/main/content/postgresql/operations/PITR.md" target="_blank" rel="noopener noreferrer">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                    <span>Edit this page on GitHub</span>
+                </a>
+            </div>
+
+            <nav class="page-pagination" aria-label="Page navigation">
+                <div></div>
+                <a class="pagination-card pagination-next" href="https://dbre.xyz/postgresql/operations/restore-point/">
+                        <span class="pagination-label">Next →</span>
+                        <span class="pagination-title">pg_create_restore_point</span>
+                    </a>
+                </nav>
+            </footer>
+    
+        </article>
+    </main>
+</div>
+
+
+    <script type="text/javascript" src="https://dbre.xyz/elasticlunr.min.js" defer></script>
+    <script type="text/javascript" src="https://dbre.xyz/search_index.en.js" defer></script>
+<script type="text/javascript" src="https://dbre.xyz/js.js" defer></script>
+
+</body>
+</html>
