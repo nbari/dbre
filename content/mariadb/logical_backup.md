@@ -5,7 +5,7 @@ weight = 1
 
 Logical backups (`mariadb-dump`) are often the fastest and safest way to recover from the most common production incidents — an accidental `DROP TABLE`, bad `UPDATE`, or single-database corruption — because you can restore **online with zero downtime** for the rest of the server. By contrast, restoring a physical backup directly requires stopping MariaDB and replacing the entire data directory (or provisioning a separate temporary server just to extract one table).
 
-{{ mariadb_logical_demo() }}
+{{ <mariadb_logical_demo /> }}
 
 | Capability | Logical (`mariadb-dump`) | Physical (`mariadb-backup`) |
 | --- | --- | --- |

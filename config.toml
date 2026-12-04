@@ -1,6 +1,5 @@
 # The URL the site will be built for
 base_url = "https://dbre.xyz"
-theme = "easydocs"
 
 
 build_search_index = true
@@ -14,9 +13,8 @@ taxonomies = [
     {name = "tags", rss = true},
 ]
 
-[markdown]
-highlight_code = true
-highlight_theme = "base16-ocean-dark"
+[markdown.highlighting]
+theme = "one-dark-pro"
 
 [extra]
 logo = "logo.svg"

@@ -7,11 +7,7 @@
     <meta name="color-scheme" content="light dark">
     <title>{% block title %}{{ config.title }}{% endblock title %}</title>
     {% if config.extra.favicon -%}
-        {% set _favicon = config.extra.favicon -%}
-        {% if (_favicon is starting_with("http")) == false -%}
-            {% set _favicon = get_url(path=config.extra.favicon) -%}
-        {% endif -%}
-        <link rel="icon" href="{{ _favicon | safe }}">
+        <link rel="icon" href="{{ get_url(path=config.extra.favicon) | safe }}">
     {% endif -%}
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -35,10 +31,7 @@
 
 {% set_global _logo = "" -%}
 {% if config.extra.logo -%}
-    {% set_global _logo = config.extra.logo -%}
-    {% if (_logo is starting_with("http")) == false -%}
-        {% set_global _logo = get_url(path=config.extra.logo) -%}
-    {% endif -%}
+    {% set_global _logo = get_url(path=config.extra.logo) -%}
 {% endif -%}
 
 <header class="mobile-header">
@@ -149,7 +142,7 @@
                         {% for sub_p in subsection.subsections -%}
                             {% set sub = get_section(path=sub_p) -%}
                             {% set_global is_sub_active = false -%}
-                            {% if current_path is defined and current_path is starting_with(sub.path) -%}
+                            {% if current_path is defined and current_path is starting_with(pat=sub.path) -%}
                                 {% set_global is_sub_active = true -%}
                             {% endif -%}
                             <div class="nav-subgroup">

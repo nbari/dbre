@@ -12,7 +12,7 @@ Because MVCC leaves dead tuples behind on `UPDATE` and `DELETE`, PostgreSQL reli
 3. **Updates the Free Space Map (FSM)** so PostgreSQL knows where free space is available.
 4. **Freezes old transaction IDs** to prevent XID wraparound.
 
-{{ vacuum_demo() }}
+{{ <vacuum_demo /> }}
 
 ## VACUUM vs VACUUM FULL vs ANALYZE
 

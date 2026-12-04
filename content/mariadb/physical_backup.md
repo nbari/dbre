@@ -3,7 +3,7 @@ title = "Physical backup"
 weight = 2
 +++
 
-{{ mariadb_backup_demo() }}
+{{ <mariadb_backup_demo /> }}
 
 ## backup dir
 

@@ -15,7 +15,7 @@ PostgreSQL supports two main replication models: **Physical (Streaming) Replicat
 | DDL replication | Automatic | Manual (DML only) |
 | `wal_level` required | `replica` *(default)* | `logical` |
 
-{{ replication_demo() }}
+{{ <replication_demo /> }}
 
 ## Monitoring streaming replication
 

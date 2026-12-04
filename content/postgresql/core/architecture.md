@@ -80,5 +80,5 @@ Key directories inside `PGDATA`:
 
 Step through the interactive trace below to see how PostgreSQL guarantees durability on `COMMIT`, survives a crash before data files are written, and syncs pages during a `CHECKPOINT`:
 
-{{ wal_demo() }}
+{{ <wal_demo /> }}
 

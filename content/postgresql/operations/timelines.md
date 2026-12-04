@@ -5,7 +5,7 @@ weight = 9
 
 Think of PostgreSQL **timelines** like **Git branches** for your WAL archive. Whenever you complete a Point-In-Time Recovery (PITR) or promote a standby to primary, PostgreSQL increments the **Timeline ID** so new WAL files never collide with or overwrite the original archived WAL files.
 
-{{ timelines_demo() }}
+{{ <timelines_demo /> }}
 
 ## Why does the timeline change on every restore or failover?
 

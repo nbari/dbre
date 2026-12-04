@@ -23,7 +23,7 @@ LIMIT 5;
 
 Because `UPDATE` writes a new tuple and leaves the old one behind until no active snapshot needs it, heavy update workloads generate **dead tuples** that must be reclaimed by `VACUUM`.
 
-{{ mvcc_demo() }}
+{{ <mvcc_demo /> }}
 
 ## Isolation levels
 
