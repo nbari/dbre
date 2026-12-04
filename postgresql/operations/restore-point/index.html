@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Database Reliability Engineering (DBRE) guides, runbooks, and best practices.">
+    <meta name="color-scheme" content="light dark">
+    <title>pg_create_restore_point — DBRE.xyz</title>
+    <link rel="icon" href="https://dbre.xyz/favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+    <script>
+        (function() {
+            var stored = localStorage.getItem("dbre-theme");
+            var theme = stored || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+            document.documentElement.setAttribute("data-theme", theme);
+        })();
+    </script>
+    <link rel="stylesheet" href="https://dbre.xyz/main.css">
+</head>
+<body>
+
+<header class="mobile-header">
+    <button type="button" class="icon-btn" id="mobile-menu-btn" aria-label="Toggle navigation" aria-expanded="false">
+        <svg class="icon-menu" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <svg class="icon-close" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+    <a class="mobile-brand" href="https://dbre.xyz">
+        <img src="https://dbre.xyz/logo.svg" alt="DBRE.xyz">
+        </a>
+    <div class="mobile-actions">
+        <button type="button" class="icon-btn theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark theme">
+            <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+    </div>
+</header>
+
+<div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+<div class="layout"><aside class="sidebar" id="sidebar" aria-label="Documentation navigation">
+        <div class="sidebar-header">
+            <a class="site-logo" href="https://dbre.xyz">
+                <img src="https://dbre.xyz/logo.svg" alt="DBRE.xyz">
+                </a>
+            <button type="button" class="icon-btn theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark theme">
+                <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </button>
+        </div>
+
+        <div class="sidebar-search">
+            <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="search" type="search" placeholder="Search docs…" autocomplete="off" aria-label="Search documentation">
+            <kbd class="search-kbd">/</kbd>
+        </div>
+        <nav class="sidebar-nav" id="trees">
+            <div class="nav-group">
+                    <input class="tree-toggle" type="checkbox" id="sec-mariadb" checked>
+                    <label class="tree-toggle-label" for="sec-mariadb">
+                        <span>MariaDB</span>
+                        <svg class="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </label>
+
+                    <div class="subtree-wrap">
+                        <ul class="subtree">
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/mariadb/logical-backup/">Logical backup</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/mariadb/physical-backup/">Physical backup</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/mariadb/lock-wait-timeout/">Lock Wait Timeout</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/mariadb/prometheus/">Prometheus Metrics</a>
+
+                                    </li>
+                            </ul>
+                        </div>
+                </div>
+            <div class="nav-group">
+                    <input class="tree-toggle" type="checkbox" id="sec-postgresql" checked>
+                    <label class="tree-toggle-label" for="sec-postgresql">
+                        <span>PostgreSQL</span>
+                        <svg class="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </label>
+
+                    <div class="subtree-wrap">
+                        <div class="nav-subgroup">
+                                <input class="tree-toggle" type="checkbox" id="sub-postgresql-core-internals">
+                                <label class="tree-toggle-sublabel" for="sub-postgresql-core-internals">
+                                    <span>Core &amp; Internals</span>
+                                    <svg class="chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                                </label>
+
+                                <ul class="subtree subtree-nested">
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/architecture/">Architecture &amp; Processes</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/mvcc/">MVCC &amp; Transactions</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/vacuum/">VACUUM &amp; Autovacuum</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/roles/">Roles &amp; Privileges</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/configuration/">Configuration &amp; Cluster Basics</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/connecting-objects/">Connecting &amp; Database Objects</a>
+
+                                            </li>
+                                    </ul>
+                            </div>
+                        <div class="nav-subgroup">
+                                <input class="tree-toggle" type="checkbox" id="sub-postgresql-operations-recovery" checked>
+                                <label class="tree-toggle-sublabel is-active" for="sub-postgresql-operations-recovery">
+                                    <span>Operations &amp; Recovery</span>
+                                    <svg class="chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                                </label>
+
+                                <ul class="subtree subtree-nested">
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/pitr/">Point-In-Time Recovery</a>
+
+                                            </li>
+                                    <li class="nav-item active">
+                                            <a href="https://dbre.xyz/postgresql/operations/restore-point/">pg_create_restore_point</a>
+
+                                            
+                                                    <ul class="page-toc" id="toc">
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/operations/restore-point/#create">Create</a>
+                                                                </li>
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/operations/restore-point/#stop">Stop</a>
+                                                                </li>
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/operations/restore-point/#restore">Restore</a>
+                                                                </li>
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/operations/restore-point/#recovery-target-name">recovery_target_name</a>
+                                                                </li>
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/operations/restore-point/#start">Start</a>
+                                                                </li>
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/operations/restore-point/#promote">promote</a>
+                                                                </li>
+                                                        </ul>
+                                                </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/upgrade/">Upgrade major version</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/extensions/">Extensions</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/psqlrc/">.psqlrc</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/backups/">Backups</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/replication/">Replication Basics</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/rsync/">Rsync Migration</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/timelines/">Timelines</a>
+
+                                            </li>
+                                    </ul>
+                            </div>
+                        <div class="nav-subgroup">
+                                <input class="tree-toggle" type="checkbox" id="sub-postgresql-observability-tuning">
+                                <label class="tree-toggle-sublabel" for="sub-postgresql-observability-tuning">
+                                    <span>Observability &amp; Tuning</span>
+                                    <svg class="chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                                </label>
+
+                                <ul class="subtree subtree-nested">
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/logging/">Logging &amp; Diagnostics</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/monitoring/">Statistics &amp; Monitoring</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/slow-queries/">Slow Queries</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/size/">Database Size</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/latency-connectivity/">Latency &amp; Connectivity</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/prometheus/">Prometheus Metrics</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/checkpoint/">Checkpoints &amp; WAL Tuning</a>
+
+                                            </li>
+                                    </ul>
+                            </div>
+                        </div>
+                </div>
+            <div class="nav-group">
+                    <input class="tree-toggle" type="checkbox" id="sec-valkey" checked>
+                    <label class="tree-toggle-label" for="sec-valkey">
+                        <span>Valkey</span>
+                        <svg class="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </label>
+
+                    <div class="subtree-wrap">
+                        <ul class="subtree">
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/valkey/persistence/">Persistence (RDB &amp; AOF)</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/valkey/memory-eviction/">Memory &amp; Eviction</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/valkey/diagnostics/">Diagnostics &amp; Slowlog</a>
+
+                                    </li>
+                            </ul>
+                        </div>
+                </div>
+            <div class="nav-group">
+                    <input class="tree-toggle" type="checkbox" id="sec-common" checked>
+                    <label class="tree-toggle-label" for="sec-common">
+                        <span>Common</span>
+                        <svg class="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </label>
+
+                    <div class="subtree-wrap">
+                        <ul class="subtree">
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/common/io/">I/O</a>
+
+                                    </li>
+                            </ul>
+                        </div>
+                </div>
+            </nav>
+    </aside>
+    <main class="main-content">
+        <div class="search-panel" id="search-panel" hidden>
+            <div class="search-panel-header">
+                <div class="search-results__header"></div>
+                <button type="button" class="search-clear-btn" id="search-clear-btn">Clear (Esc)</button>
+            </div>
+            <ul class="search-results__items"></ul>
+        </div>
+        <article class="prose" id="wrap">
+            
+    <header class="page-header">
+        <div class="page-breadcrumbs">
+                <a class="page-eyebrow" href="https://dbre.xyz/">DBRE.xyz</a>
+                        <span class="breadcrumb-sep">/</span><a class="page-eyebrow" href="https://dbre.xyz/postgresql/">PostgreSQL</a>
+                        <span class="breadcrumb-sep">/</span><a class="page-eyebrow" href="https://dbre.xyz/postgresql/operations/">Operations &amp; Recovery</a>
+                        </div>
+        <h1 class="page-title">pg_create_restore_point</h1>
+    </header>
+
+    <div class="page-body">
+        <p>In PostgreSQL, ensuring data integrity and ease of recovery during maintenance
+or deployment activities is crucial. One effective way to safeguard your
+database is by using the <code>pg_create_restore_point</code> function. This function
+creates a named, durable restore point which can be used to recover the
+database to a specific state using Point-in-Time Recovery (PITR). Here's a
+brief introduction on how to utilize <code>pg_create_restore_point</code> before performing
+maintenance or deploying changes.</p>
+<h2 id="create">Create<a class="anchor" href="#create" aria-label="Permalink to this heading">#</a></h2>
+<p>Create a restore point named <code>RP1</code>:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="sql"><span class="giallo-l"><span style="color: #C678DD;">SELECT</span><span> pg_create_restore_point(</span><span style="color: #98C379;">&#39;RP1&#39;</span><span>);</span></span></code></pre>
+<p>Get the Log Sequence Number (LSN) and the current timestamp, and save them as a
+reference:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="sql"><span class="giallo-l"><span style="color: #C678DD;">SELECT</span><span> pg_current_wal_lsn(), current_timestamp;</span></span></code></pre>
+<p>After doing this, you can restore that that point <code>RP1</code> by following next steps:</p>
+<h2 id="stop">Stop<a class="anchor" href="#stop" aria-label="Permalink to this heading">#</a></h2>
+<p>For restoring, first stop postgres:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">systemctl</span><span style="color: #98C379;"> stop postgresql.service</span></span></code></pre><h2 id="restore">Restore<a class="anchor" href="#restore" aria-label="Permalink to this heading">#</a></h2>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">pgbackrest</span><span style="color: #98C379;"> restore</span><span style="color: #D19A66;"> --stanza=stanza_name --type=name --target=RP1</span></span></code></pre><h2 id="recovery-target-name">recovery_target_name<a class="anchor" href="#recovery-target-name" aria-label="Permalink to this heading">#</a></h2>
+<p>Check the <code>$PGDATA/postgres.auto.conf</code></p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="plain"><span class="giallo-l"><span>restore_command = &#39;pgbackrest --stanza=stanza_name archive-get %f &quot;%p&quot;&#39;</span></span>
+<span class="giallo-l"><span>recovery_target_name = &#39;RP1&#39;</span></span></code></pre><h2 id="start">Start<a class="anchor" href="#start" aria-label="Permalink to this heading">#</a></h2>
+<p>Start postgresql and check the data:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">systemctl</span><span style="color: #98C379;"> start postgresql.service</span></span></code></pre><h2 id="promote">promote<a class="anchor" href="#promote" aria-label="Permalink to this heading">#</a></h2>
+<p>After the recovery and if data is at the desired point:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="sql"><span class="giallo-l"><span style="color: #C678DD;">SELECT</span><span> pg_promote();</span></span></code></pre>
+    </div>
+
+    <footer class="page-footer">
+            <div class="page-meta-row">
+                <a class="edit-link" href="https://github.com/nbari/dbre/edit/main/content/postgresql/operations/restore_point.md" target="_blank" rel="noopener noreferrer">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                    <span>Edit this page on GitHub</span>
+                </a>
+            </div>
+
+            <nav class="page-pagination" aria-label="Page navigation">
+                <a class="pagination-card pagination-prev" href="https://dbre.xyz/postgresql/operations/pitr/">
+                        <span class="pagination-label">← Previous</span>
+                        <span class="pagination-title">Point-In-Time Recovery</span>
+                    </a>
+                <a class="pagination-card pagination-next" href="https://dbre.xyz/postgresql/operations/upgrade/">
+                        <span class="pagination-label">Next →</span>
+                        <span class="pagination-title">Upgrade major version</span>
+                    </a>
+                </nav>
+            </footer>
+    
+        </article>
+    </main>
+</div>
+
+
+    <script type="text/javascript" src="https://dbre.xyz/elasticlunr.min.js" defer></script>
+    <script type="text/javascript" src="https://dbre.xyz/search_index.en.js" defer></script>
+<script type="text/javascript" src="https://dbre.xyz/js.js" defer></script>
+
+</body>
+</html>

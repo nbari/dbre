@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Database Reliability Engineering (DBRE) guides, runbooks, and best practices.">
+    <meta name="color-scheme" content="light dark">
+    <title>Timelines — DBRE.xyz</title>
+    <link rel="icon" href="https://dbre.xyz/favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+    <script>
+        (function() {
+            var stored = localStorage.getItem("dbre-theme");
+            var theme = stored || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+            document.documentElement.setAttribute("data-theme", theme);
+        })();
+    </script>
+    <link rel="stylesheet" href="https://dbre.xyz/main.css">
+</head>
+<body>
+
+<header class="mobile-header">
+    <button type="button" class="icon-btn" id="mobile-menu-btn" aria-label="Toggle navigation" aria-expanded="false">
+        <svg class="icon-menu" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <svg class="icon-close" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+    <a class="mobile-brand" href="https://dbre.xyz">
+        <img src="https://dbre.xyz/logo.svg" alt="DBRE.xyz">
+        </a>
+    <div class="mobile-actions">
+        <button type="button" class="icon-btn theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark theme">
+            <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+    </div>
+</header>
+
+<div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+<div class="layout"><aside class="sidebar" id="sidebar" aria-label="Documentation navigation">
+        <div class="sidebar-header">
+            <a class="site-logo" href="https://dbre.xyz">
+                <img src="https://dbre.xyz/logo.svg" alt="DBRE.xyz">
+                </a>
+            <button type="button" class="icon-btn theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark theme">
+                <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </button>
+        </div>
+
+        <div class="sidebar-search">
+            <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="search" type="search" placeholder="Search docs…" autocomplete="off" aria-label="Search documentation">
+            <kbd class="search-kbd">/</kbd>
+        </div>
+        <nav class="sidebar-nav" id="trees">
+            <div class="nav-group">
+                    <input class="tree-toggle" type="checkbox" id="sec-mariadb" checked>
+                    <label class="tree-toggle-label" for="sec-mariadb">
+                        <span>MariaDB</span>
+                        <svg class="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </label>
+
+                    <div class="subtree-wrap">
+                        <ul class="subtree">
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/mariadb/logical-backup/">Logical backup</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/mariadb/physical-backup/">Physical backup</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/mariadb/lock-wait-timeout/">Lock Wait Timeout</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/mariadb/prometheus/">Prometheus Metrics</a>
+
+                                    </li>
+                            </ul>
+                        </div>
+                </div>
+            <div class="nav-group">
+                    <input class="tree-toggle" type="checkbox" id="sec-postgresql" checked>
+                    <label class="tree-toggle-label" for="sec-postgresql">
+                        <span>PostgreSQL</span>
+                        <svg class="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </label>
+
+                    <div class="subtree-wrap">
+                        <div class="nav-subgroup">
+                                <input class="tree-toggle" type="checkbox" id="sub-postgresql-core-internals">
+                                <label class="tree-toggle-sublabel" for="sub-postgresql-core-internals">
+                                    <span>Core &amp; Internals</span>
+                                    <svg class="chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                                </label>
+
+                                <ul class="subtree subtree-nested">
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/architecture/">Architecture &amp; Processes</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/mvcc/">MVCC &amp; Transactions</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/vacuum/">VACUUM &amp; Autovacuum</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/roles/">Roles &amp; Privileges</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/configuration/">Configuration &amp; Cluster Basics</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/core/connecting-objects/">Connecting &amp; Database Objects</a>
+
+                                            </li>
+                                    </ul>
+                            </div>
+                        <div class="nav-subgroup">
+                                <input class="tree-toggle" type="checkbox" id="sub-postgresql-operations-recovery" checked>
+                                <label class="tree-toggle-sublabel is-active" for="sub-postgresql-operations-recovery">
+                                    <span>Operations &amp; Recovery</span>
+                                    <svg class="chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                                </label>
+
+                                <ul class="subtree subtree-nested">
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/pitr/">Point-In-Time Recovery</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/restore-point/">pg_create_restore_point</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/upgrade/">Upgrade major version</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/extensions/">Extensions</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/psqlrc/">.psqlrc</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/backups/">Backups</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/replication/">Replication Basics</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/operations/rsync/">Rsync Migration</a>
+
+                                            </li>
+                                    <li class="nav-item active">
+                                            <a href="https://dbre.xyz/postgresql/operations/timelines/">Timelines</a>
+
+                                            
+                                                    <ul class="page-toc" id="toc">
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/operations/timelines/#why-does-the-timeline-change-on-every-restore-or-failover">Why does the timeline change on every restore or failover?</a>
+                                                                </li>
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/operations/timelines/#reading-a-wal-filename">Reading a WAL filename</a>
+                                                                </li>
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/operations/timelines/#the-history-file">The .history file</a>
+                                                                </li>
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/operations/timelines/#checking-the-current-timeline">Checking the current timeline</a>
+                                                                </li>
+                                                        <li>
+                                                                <a href="https://dbre.xyz/postgresql/operations/timelines/#choosing-recovery-target-timeline-during-pitr">Choosing recovery_target_timeline during PITR</a>
+                                                                </li>
+                                                        </ul>
+                                                </li>
+                                    </ul>
+                            </div>
+                        <div class="nav-subgroup">
+                                <input class="tree-toggle" type="checkbox" id="sub-postgresql-observability-tuning">
+                                <label class="tree-toggle-sublabel" for="sub-postgresql-observability-tuning">
+                                    <span>Observability &amp; Tuning</span>
+                                    <svg class="chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                                </label>
+
+                                <ul class="subtree subtree-nested">
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/logging/">Logging &amp; Diagnostics</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/monitoring/">Statistics &amp; Monitoring</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/slow-queries/">Slow Queries</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/size/">Database Size</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/latency-connectivity/">Latency &amp; Connectivity</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/prometheus/">Prometheus Metrics</a>
+
+                                            </li>
+                                    <li class="nav-item">
+                                            <a href="https://dbre.xyz/postgresql/observability/checkpoint/">Checkpoints &amp; WAL Tuning</a>
+
+                                            </li>
+                                    </ul>
+                            </div>
+                        </div>
+                </div>
+            <div class="nav-group">
+                    <input class="tree-toggle" type="checkbox" id="sec-valkey" checked>
+                    <label class="tree-toggle-label" for="sec-valkey">
+                        <span>Valkey</span>
+                        <svg class="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </label>
+
+                    <div class="subtree-wrap">
+                        <ul class="subtree">
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/valkey/persistence/">Persistence (RDB &amp; AOF)</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/valkey/memory-eviction/">Memory &amp; Eviction</a>
+
+                                    </li>
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/valkey/diagnostics/">Diagnostics &amp; Slowlog</a>
+
+                                    </li>
+                            </ul>
+                        </div>
+                </div>
+            <div class="nav-group">
+                    <input class="tree-toggle" type="checkbox" id="sec-common" checked>
+                    <label class="tree-toggle-label" for="sec-common">
+                        <span>Common</span>
+                        <svg class="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </label>
+
+                    <div class="subtree-wrap">
+                        <ul class="subtree">
+                            <li class="nav-item">
+                                    <a href="https://dbre.xyz/common/io/">I/O</a>
+
+                                    </li>
+                            </ul>
+                        </div>
+                </div>
+            </nav>
+    </aside>
+    <main class="main-content">
+        <div class="search-panel" id="search-panel" hidden>
+            <div class="search-panel-header">
+                <div class="search-results__header"></div>
+                <button type="button" class="search-clear-btn" id="search-clear-btn">Clear (Esc)</button>
+            </div>
+            <ul class="search-results__items"></ul>
+        </div>
+        <article class="prose" id="wrap">
+            
+    <header class="page-header">
+        <div class="page-breadcrumbs">
+                <a class="page-eyebrow" href="https://dbre.xyz/">DBRE.xyz</a>
+                        <span class="breadcrumb-sep">/</span><a class="page-eyebrow" href="https://dbre.xyz/postgresql/">PostgreSQL</a>
+                        <span class="breadcrumb-sep">/</span><a class="page-eyebrow" href="https://dbre.xyz/postgresql/operations/">Operations &amp; Recovery</a>
+                        </div>
+        <h1 class="page-title">Timelines</h1>
+    </header>
+
+    <div class="page-body">
+        <p>Think of PostgreSQL <strong>timelines</strong> like <strong>Git branches</strong> for your WAL archive. Whenever you complete a Point-In-Time Recovery (PITR) or promote a standby to primary, PostgreSQL increments the <strong>Timeline ID</strong> so new WAL files never collide with or overwrite the original archived WAL files.</p>
+<div class="wal-demo" id="timelines-demo" data-step="0">
+<div class="wal-demo-top">
+<div class="wal-demo-title">
+<span class="wal-demo-badge">Interactive</span>
+<span>How PostgreSQL Timelines Branch on PITR / Promotion</span>
+</div>
+<div class="wal-demo-controls">
+<button type="button" class="wal-btn" data-action="prev">← Prev</button>
+<button type="button" class="wal-btn wal-btn-primary" data-action="play">▶ Play</button>
+<button type="button" class="wal-btn" data-action="next">Next →</button>
+<button type="button" class="wal-btn" data-action="reset">Reset</button>
+</div>
+</div>
+<div class="wal-steps-bar" role="tablist" aria-label="Timeline steps">
+<button type="button" class="wal-step-pill is-active" data-goto="0">1. Timeline 1</button>
+<button type="button" class="wal-step-pill" data-goto="1">2. DROP TABLE</button>
+<button type="button" class="wal-step-pill" data-goto="2">3. PITR to 09:55</button>
+<button type="button" class="wal-step-pill" data-goto="3">4. Branch to TL 2</button>
+<button type="button" class="wal-step-pill" data-goto="4">5. Safe Archive</button>
+</div>
+<div class="wal-stage">
+<svg class="wal-svg" viewBox="0 0 760 296" role="img" aria-label="PostgreSQL timelines branching diagram">
+<defs>
+<marker id="tl-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+<path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" />
+</marker>
+</defs>
+<!-- Track 1: Timeline 1 -->
+<rect class="wal-zone" x="18" y="18" width="724" height="112" rx="10" />
+<text class="wal-zone-label" x="34" y="38">TIMELINE 1 (HEX: 00000001) · ORIGINAL HISTORY</text>
+<!-- Track 2: Timeline 2 -->
+<rect class="wal-zone wal-zone-ram" x="18" y="164" width="724" height="114" rx="10" />
+<text class="wal-zone-label" x="34" y="184">TIMELINE 2 (HEX: 00000002) · NEW HISTORY AFTER PROMOTION</text>
+<!-- Edges -->
+<path class="wal-edge" data-edge="t1-13-14" d="M 186 84 L 222 84" marker-end="url(#tl-arrow)" />
+<path class="wal-edge" data-edge="t1-14-15" d="M 378 84 L 414 84" marker-end="url(#tl-arrow)" />
+<path class="wal-edge" data-edge="t1-15-16" d="M 570 84 L 598 84" marker-end="url(#tl-arrow)" />
+<!-- Branch from T1-14 down to T2-14 (copied prefix) -->
+<path class="wal-edge" data-edge="branch-t2" d="M 301 116 L 301 194" marker-end="url(#tl-arrow)" />
+<path class="wal-edge" data-edge="t2-14-15" d="M 378 232 L 414 232" marker-end="url(#tl-arrow)" />
+<path class="wal-edge" data-edge="t2-15-16" d="M 570 232 L 598 232" marker-end="url(#tl-arrow)" />
+<!-- Timeline 1 Nodes -->
+<g class="wal-node" data-node="t1-13">
+<rect x="34" y="52" width="150" height="64" rx="8" />
+<text class="wal-node-title" x="109" y="74">00000001...0013</text>
+<text class="wal-node-sub" data-status="t1-13" x="109" y="94">09:00 · Base backup</text>
+</g>
+<g class="wal-node" data-node="t1-14">
+<rect x="226" y="52" width="150" height="64" rx="8" />
+<text class="wal-node-title" x="301" y="74">00000001...0014</text>
+<text class="wal-node-sub" data-status="t1-14" x="301" y="94">09:55 · Good state</text>
+</g>
+<g class="wal-node" data-node="t1-15">
+<rect x="418" y="52" width="150" height="64" rx="8" />
+<text class="wal-node-title" x="493" y="74">00000001...0015</text>
+<text class="wal-node-sub" data-status="t1-15" x="493" y="94">(future)</text>
+</g>
+<g class="wal-node" data-node="t1-16">
+<rect x="602" y="52" width="124" height="64" rx="8" />
+<text class="wal-node-title" x="664" y="74">00000001...0016</text>
+<text class="wal-node-sub" data-status="t1-16" x="664" y="94">(future)</text>
+</g>
+<!-- History file node -->
+<g class="wal-node" data-node="history">
+<rect x="34" y="198" width="150" height="64" rx="8" />
+<text class="wal-node-title" x="109" y="220">00000002.history</text>
+<text class="wal-node-sub" data-status="history" x="109" y="242">(not created yet)</text>
+</g>
+<!-- Timeline 2 Nodes (starts by copying prefix of 0014) -->
+<g class="wal-node" data-node="t2-14">
+<rect x="226" y="198" width="150" height="64" rx="8" />
+<text class="wal-node-title" x="301" y="220">00000002...0014</text>
+<text class="wal-node-sub" data-status="t2-14" x="301" y="242">(not created yet)</text>
+</g>
+<g class="wal-node" data-node="t2-15">
+<rect x="418" y="198" width="150" height="64" rx="8" />
+<text class="wal-node-title" x="493" y="220">00000002...0015</text>
+<text class="wal-node-sub" data-status="t2-15" x="493" y="242">(not created yet)</text>
+</g>
+<g class="wal-node" data-node="t2-16">
+<rect x="602" y="198" width="124" height="64" rx="8" />
+<text class="wal-node-title" x="664" y="220">00000002...0016</text>
+<text class="wal-node-sub" data-status="t2-16" x="664" y="242">(not created yet)</text>
+</g>
+</svg>
+</div>
+<div class="wal-inspector">
+<div class="wal-explain">
+<div class="wal-explain-step" data-explain-step></div>
+<p class="wal-explain-text" data-explain-text></p>
+</div>
+<div class="wal-trace">
+<div class="wal-trace-header">WAL Archive &amp; .history</div>
+<pre class="wal-trace-code" data-trace-code></pre>
+</div>
+</div>
+</div>
+<script>
+(function () {
+var root = document.getElementById("timelines-demo");
+if (!root) return;
+var steps = [
+{
+label: "Step 1 of 5 · Fresh cluster starts on Timeline 1 (00000001)",
+text: "Every new PostgreSQL cluster starts on Timeline 1. Notice the first 8 hex digits of every WAL filename (00000001) identify the timeline.",
+trace: "WAL filename format: TTTTTTTT XXXXXXXX YYYYYYYY\n  00000001 00000000 00000013  (Timeline 1, seg 13)\n  00000001 00000000 00000014  (Timeline 1, seg 14)",
+activeNodes: ["t1-13", "t1-14"],
+dangerNodes: [],
+activeEdges: ["t1-13-14"],
+status: {
+"t1-13": "09:00 · Base backup",
+"t1-14": "09:55 · Normal writes",
+"t1-15": "(future)",
+"t1-16": "(future)",
+history: "(not created yet)",
+"t2-14": "(not created yet)",
+"t2-15": "(not created yet)",
+"t2-16": "(not created yet)"
+}
+},
+{
+label: "Step 2 of 5 · Accidental DROP TABLE at 10:00 on Timeline 1",
+text: "At 10:00 someone accidentally runs DROP TABLE orders. That WAL record is written to 00000001...0015 and archived. We need to recover to 09:55!",
+trace: "10:00> DROP TABLE orders;\nArchived: 000000010000000000000015 (contains DROP!)\nArchived: 000000010000000000000016",
+activeNodes: ["t1-13", "t1-14"],
+dangerNodes: ["t1-15"],
+activeEdges: ["t1-14-15", "t1-15-16"],
+status: {
+"t1-13": "09:00 · Base backup",
+"t1-14": "09:55 · Good state",
+"t1-15": "10:00 · DROP TABLE!",
+"t1-16": "10:05 · archived",
+history: "(not created yet)",
+"t2-14": "(not created yet)",
+"t2-15": "(not created yet)",
+"t2-16": "(not created yet)"
+}
+},
+{
+label: "Step 3 of 5 · PITR restores base backup + replays TL 1 to 09:55",
+text: "We restore the 09:00 base backup (completed before 09:55) and replay Timeline 1 WAL. Recovery stops before the first commit/abort after 09:55:00 (at 0/14000098 inside 0014), skipping the 10:00 DROP TABLE.",
+trace: "recovery_target_time = '2025-06-17 09:55:00+00'\nReplaying 00000001...0013 -> 00000001...0014\nStopped before 09:55:04 commit @ 0/14000098 (orders intact!)",
+activeNodes: ["t1-13", "t1-14"],
+dangerNodes: ["t1-15"],
+activeEdges: ["t1-13-14"],
+status: {
+"t1-13": "09:00 · Restored",
+"t1-14": "09:55 · Stopped @ 0/14000098",
+"t1-15": "10:00 · SKIPPED",
+"t1-16": "10:05 · archived",
+history: "(pending promote)",
+"t2-14": "(pending promote)",
+"t2-15": "(pending promote)",
+"t2-16": "(pending promote)"
+}
+},
+{
+label: "Step 4 of 5 · Promote → Branches to Timeline 2 (00000002)!",
+text: "On promotion, PostgreSQL selects the next unused timeline ID (2 here), writes 00000002.history, copies the prefix of 00000001...0014 into 00000002...0014, and continues writing there — never overwriting Timeline 1 files!",
+trace: "SELECT pg_promote();\nLOG: selected new timeline ID: 2\nCreated 00000002.history ->\n  1  0/14000098  before transaction 2025-06-17 09:55:04+00\nCopied prefix -> 000000020000000000000014 (no collision!)",
+activeNodes: ["t1-14", "history", "t2-14"],
+dangerNodes: [],
+activeEdges: ["branch-t2"],
+status: {
+"t1-13": "09:00 · Shared TL 1",
+"t1-14": "09:55 · Switchpoint",
+"t1-15": "10:00 · Old TL 1 safe",
+"t1-16": "10:05 · Old TL 1 safe",
+history: "parent=1 @ 0/14000098",
+"t2-14": "Prefix + new TL 2!",
+"t2-15": "(next)",
+"t2-16": "(next)"
+}
+},
+{
+label: "Step 5 of 5 · Both histories coexist safely in the archive",
+text: "Production continues on Timeline 2 (0014 → 0015 → 0016). Because Timeline 1 was never overwritten, you can still retry a restore to 09:58 on Timeline 1 later by setting recovery_target_timeline = '1'.",
+trace: "Archive holds BOTH histories cleanly:\n  TL 1: 0013 -> 0014 -> 0015 (old) -> 0016\n  TL 2: (0013 from TL 1) -> 0014 -> 0015 (new) -> 0016\n  To retry 09:58 on TL 1: set recovery_target_timeline = '1'",
+activeNodes: ["t1-13", "history", "t2-14", "t2-15", "t2-16"],
+dangerNodes: [],
+activeEdges: ["t1-13-14", "branch-t2", "t2-14-15", "t2-15-16"],
+status: {
+"t1-13": "09:00 · Shared TL 1",
+"t1-14": "09:55 · Old TL 1 intact",
+"t1-15": "10:00 · Old TL 1 intact",
+"t1-16": "10:05 · Old TL 1 intact",
+history: "links TL 2 -> TL 1",
+"t2-14": "Active TL 2",
+"t2-15": "Active TL 2",
+"t2-16": "Active TL 2"
+}
+}
+];
+var current = 0;
+var timer = null;
+var pills = root.querySelectorAll(".wal-step-pill");
+var nodes = root.querySelectorAll("[data-node]");
+var edges = root.querySelectorAll("[data-edge]");
+var playBtn = root.querySelector('[data-action="play"]');
+var explainStep = root.querySelector("[data-explain-step]");
+var explainText = root.querySelector("[data-explain-text]");
+var traceCode = root.querySelector("[data-trace-code]");
+function render(idx) {
+current = (idx + steps.length) % steps.length;
+var st = steps[current];
+root.setAttribute("data-step", String(current));
+pills.forEach(function (p, i) { p.classList.toggle("is-active", i === current); });
+nodes.forEach(function (n) {
+var id = n.getAttribute("data-node");
+n.classList.toggle("is-active", st.activeNodes.indexOf(id) !== -1);
+n.classList.toggle("is-danger", st.dangerNodes.indexOf(id) !== -1);
+});
+edges.forEach(function (e) {
+e.classList.toggle("is-active", st.activeEdges.indexOf(e.getAttribute("data-edge")) !== -1);
+});
+Object.keys(st.status).forEach(function (k) {
+var s = root.querySelector('[data-status="' + k + '"]');
+if (s) s.textContent = st.status[k];
+});
+explainStep.textContent = st.label;
+explainText.textContent = st.text;
+traceCode.textContent = st.trace;
+}
+function stopPlay() {
+if (timer) { clearInterval(timer); timer = null; }
+if (playBtn) playBtn.textContent = "▶ Play";
+}
+root.addEventListener("click", function (e) {
+var btn = e.target.closest("button");
+if (!btn) return;
+var action = btn.getAttribute("data-action");
+var gotoStep = btn.getAttribute("data-goto");
+if (action === "prev") { stopPlay(); render(current - 1); }
+else if (action === "next") { stopPlay(); render(current + 1); }
+else if (action === "reset") { stopPlay(); render(0); }
+else if (action === "play") {
+if (timer) { stopPlay(); }
+else {
+if (current === steps.length - 1) render(0);
+playBtn.textContent = "⏸ Pause";
+timer = setInterval(function () {
+if (current === steps.length - 1) { stopPlay(); return; }
+render(current + 1);
+}, 3000);
+}
+} else if (gotoStep !== null) {
+stopPlay();
+render(parseInt(gotoStep, 10));
+}
+});
+render(0);
+})();
+</script>
+<h2 id="why-does-the-timeline-change-on-every-restore-or-failover">Why does the timeline change on every restore or failover?<a class="anchor" href="#why-does-the-timeline-change-on-every-restore-or-failover" aria-label="Permalink to this heading">#</a></h2>
+<p>Without timelines, restoring to <code>09:55</code> and continuing to write would generate a brand-new WAL segment with the <strong>exact same filename</strong> (<code>000000010000000000000015</code>) as the old archived segment from <code>10:00</code>:</p>
+<ul>
+<li>Archiving would either fail or <strong>overwrite</strong> the old WAL segment, corrupting your archive.</li>
+<li>If you realized <code>09:55</code> was slightly too early and wanted to try <code>09:58</code> instead, the original history would be gone.</li>
+</ul>
+<p>By branching to <strong>Timeline 2 (<code>00000002</code>)</strong>, both histories coexist cleanly in your WAL archive.</p>
+<h2 id="reading-a-wal-filename">Reading a WAL filename<a class="anchor" href="#reading-a-wal-filename" aria-label="Permalink to this heading">#</a></h2>
+<p>Every WAL segment name is 24 hex characters split into three 8-character parts:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="plain"><span class="giallo-l"><span>0000002E 00000119 0000004F</span></span>
+<span class="giallo-l"><span>└──┬───┘ └──┬───┘ └──┬───┘</span></span>
+<span class="giallo-l"><span>Timeline   Log ID   Segment</span></span>
+<span class="giallo-l"><span> (hex)</span></span></code></pre>
+<blockquote>
+<p><strong>Watch out for Hex vs Decimal!</strong> WAL filenames encode the timeline in <strong>hexadecimal</strong>, while tools like <code>pgBackRest</code> (<code>--target-timeline=46</code>) and <code>postgresql.conf</code> (<code>recovery_target_timeline = '46'</code>) expect <strong>decimal</strong>:</p>
+</blockquote>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #7F848E;font-style: italic;"># Convert hex timeline 2E to decimal:</span></span>
+<span class="giallo-l"><span style="color: #56B6C2;">printf</span><span style="color: #98C379;"> &quot;%d\n&quot;</span><span style="color: #D19A66;"> 0x2E</span></span>
+<span class="giallo-l"><span style="color: #7F848E;font-style: italic;"># Output: 46</span></span></code></pre><h2 id="the-history-file">The <code>.history</code> file<a class="anchor" href="#the-history-file" aria-label="Permalink to this heading">#</a></h2>
+<p>When PostgreSQL switches to a new timeline (e.g., Timeline 2), it creates a tiny <code>00000002.history</code> file in <code>pg_wal/</code> (and archives it) recording the exact branch point:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="plain"><span class="giallo-l"><span># parent_timeline   switchpoint_lsn   reason</span></span>
+<span class="giallo-l"><span>1                   0/14000098        before 2025-06-17 09:55:00+00</span></span></code></pre>
+<p>If you later restore to Timeline 2, PostgreSQL reads <code>00000002.history</code> so it knows to pull segments up to <code>0/14000098</code> from Timeline 1 and everything after from Timeline 2.</p>
+<h2 id="checking-the-current-timeline">Checking the current timeline<a class="anchor" href="#checking-the-current-timeline" aria-label="Permalink to this heading">#</a></h2>
+<p>From SQL:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="sql"><span class="giallo-l"><span style="color: #C678DD;">SELECT</span><span> timeline_id, redo_lsn</span></span>
+<span class="giallo-l"><span style="color: #C678DD;">FROM</span><span> pg_control_checkpoint();</span></span></code></pre>
+<p>Or from the OS with <code>pg_controldata</code>:</p>
+<pre class="giallo" style="color: #ABB2BF; background-color: #282C34;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #61AFEF;">pg_controldata</span><span style="color: #98C379;"> &quot;</span><span style="color: #E06C75;">$PGDATA</span><span style="color: #98C379;">&quot;</span><span> |</span><span style="color: #61AFEF;"> grep</span><span style="color: #98C379;"> TimeLineID</span></span></code></pre><h2 id="choosing-recovery-target-timeline-during-pitr">Choosing <code>recovery_target_timeline</code> during PITR<a class="anchor" href="#choosing-recovery-target-timeline-during-pitr" aria-label="Permalink to this heading">#</a></h2>
+<ul>
+<li><strong><code>latest</code></strong> <em>(default in modern PostgreSQL)</em>: Follows the newest timeline available in the archive.</li>
+<li><strong><code>current</code></strong>: Stays strictly on the timeline of the base backup.</li>
+<li><strong>Explicit decimal ID</strong> (e.g., <code>recovery_target_timeline = '1'</code> or <code>pgbackrest --target-timeline=46</code>): Required when you intentionally want to restore back onto an <strong>older</strong> branch after a previous restore created a newer timeline.</li>
+</ul>
+
+    </div>
+
+    <footer class="page-footer">
+            <div class="page-meta-row">
+                <a class="edit-link" href="https://github.com/nbari/dbre/edit/main/content/postgresql/operations/timelines.md" target="_blank" rel="noopener noreferrer">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                    <span>Edit this page on GitHub</span>
+                </a>
+            </div>
+
+            <nav class="page-pagination" aria-label="Page navigation">
+                <a class="pagination-card pagination-prev" href="https://dbre.xyz/postgresql/operations/rsync/">
+                        <span class="pagination-label">← Previous</span>
+                        <span class="pagination-title">Rsync Migration</span>
+                    </a>
+                </nav>
+            </footer>
+    
+        </article>
+    </main>
+</div>
+
+
+    <script type="text/javascript" src="https://dbre.xyz/elasticlunr.min.js" defer></script>
+    <script type="text/javascript" src="https://dbre.xyz/search_index.en.js" defer></script>
+<script type="text/javascript" src="https://dbre.xyz/js.js" defer></script>
+
+</body>
+</html>
