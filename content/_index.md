@@ -1,53 +1,21 @@
 +++
-title = "index"
+title = "DBRE.xyz"
 insert_anchor_links = "right"
 +++
 
 ## Welcome to DBRE.xyz 🌱
 
-Welcome to DBRE.xyz, your dedicated hub for all things Database Reliability
-Engineering (DBRE). Whether you're an experienced DBA, a DevOps professional,
-or simply interested in the world of databases, you've found the perfect place
-to expand your knowledge and skills.
+Practical **Database Reliability Engineering (DBRE)** runbooks, architecture notes, and interactive guides focused on **open-source databases** — primarily **PostgreSQL**, **MariaDB**, and **Valkey** — along with the Linux I/O and observability fundamentals that keep them reliable and fast.
 
-## What is DBRE?
+## What You'll Find Here
 
-Database Reliability Engineering (DBRE) combines the best practices of database
-management and Site Reliability Engineering (SRE) to ensure databases are
-efficient, reliable, and scalable. It encompasses performance optimization,
-automation, monitoring, and proactive maintenance to prevent issues before they
-occur.
+- **[PostgreSQL](/postgresql/)** — Core internals (architecture, WAL, MVCC, VACUUM, roles), operations (PITR, timelines, backups, replication, upgrades, rsync), and observability (logging, monitoring views, checkpoints, Prometheus via [pg_exporter](https://github.com/nbari/pg_exporter/)).
+- **[MariaDB](/mariadb/)** — Logical backups (`mariadb-dump`, `mydumper`), online physical backups (`mariadb-backup`), InnoDB lock troubleshooting, and Prometheus metrics via [mariadb_exporter](https://github.com/nbari/mariadb_exporter/).
+- **[Valkey](/valkey/)** — Persistence (RDB & AOF), memory & eviction policies, and production diagnostics/slowlog.
+- **[Common](/common/)** — Shared host-level fundamentals such as disk I/O benchmarking with `fio`.
 
-At DBRE.xyz, we explore topics such as:
-- Advanced techniques for optimizing database performance.
-- Effective strategies for monitoring and alerting in database systems.
-- Automation tools and scripts for managing routine database tasks.
-- Case studies on scaling databases to handle large volumes of data.
-- Best practices for ensuring database security and disaster recovery.
-- Comprehensive approaches to database backups and restoration.
+## Contribute
 
-And many more aspects of ensuring reliable and scalable databases.
+Have a helpful runbook, recovery note, or tuning tip for PostgreSQL, MariaDB, or Valkey?
 
-
-## Join!
-
-We believe that fostering innovation and knowledge-sharing starts with
-community engagement. We invite database enthusiasts from all backgrounds to
-contribute. Whether you have an insightful article, a unique solution to a
-common problem, or a case study from your own experiences, your contributions
-are invaluable.
-
-### How You Can Contribute
-
-- **Write an Article:** Share your expertise on any DBRE-related topic.
-- **Share a Case Study:** Provide real-world examples of challenges and
-  solutions in database reliability.
-- **Submit Tutorials:** Offer step-by-step guides on DBRE tools and practices.
-
-Create a pull request on our GitHub repository to submit your content [here ✏️](https://github.com/nbari/dbre/tree/main/content)
-
-Together, let's build a comprehensive resource that helps everyone enhance
-their database reliability and performance.
-
-Join us, share your insights, and help us create a thriving community at
-DBRE.xyz 🌱.
+The site is plain Markdown built with Zola — feel free to open a pull request on GitHub [here ✏️](https://github.com/nbari/dbre/tree/main/content).
