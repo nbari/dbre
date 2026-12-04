@@ -1,234 +1,214 @@
 {% component mariadb_lock_demo() %}
 <div class="wal-demo" id="mariadb-lock-demo" data-step="0">
-  <div class="wal-demo-top">
-    <div class="wal-demo-title">
-      <span class="wal-demo-badge">Interactive</span>
-      <span>InnoDB Row Locks &amp; Lock Wait Timeout</span>
-    </div>
-    <div class="wal-demo-controls">
-      <button type="button" class="wal-btn" data-action="prev">← Prev</button>
-      <button type="button" class="wal-btn wal-btn-primary" data-action="play">▶ Play</button>
-      <button type="button" class="wal-btn" data-action="next">Next →</button>
-      <button type="button" class="wal-btn" data-action="reset">Reset</button>
-    </div>
-  </div>
-
-  <div class="wal-steps-bar" role="tablist" aria-label="InnoDB lock wait steps">
-    <button type="button" class="wal-step-pill is-active" data-goto="0">1. TX A Locks Row</button>
-    <button type="button" class="wal-step-pill" data-goto="1">2. TX B Waits</button>
-    <button type="button" class="wal-step-pill" data-goto="2">3. Timer Counts</button>
-    <button type="button" class="wal-step-pill" data-goto="3">4. ERROR 1205</button>
-    <button type="button" class="wal-step-pill" data-goto="4">5. Diagnose</button>
-  </div>
-
-  <div class="wal-stage">
-    <svg class="wal-svg" viewBox="0 0 760 290" role="img" aria-label="MariaDB InnoDB row lock wait timeout diagram">
-      <defs>
-        <marker id="mdb-lock-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-          <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" />
-        </marker>
-      </defs>
-
-      <!-- InnoDB Zone -->
-      <rect class="wal-zone" x="280" y="18" width="460" height="252" rx="10" />
-      <text class="wal-zone-label" x="296" y="38">INNODB LOCK MANAGER · TABLE orders</text>
-
-      <!-- Edges -->
-      <path class="wal-edge" data-edge="txa-row" d="M 222 88 L 306 108" marker-end="url(#mdb-lock-arrow)" />
-      <path class="wal-edge" data-edge="txb-row" d="M 222 198 L 306 144" marker-end="url(#mdb-lock-arrow)" />
-      <path class="wal-edge" data-edge="row-timer" d="M 510 156 L 510 186" marker-end="url(#mdb-lock-arrow)" />
-
-      <!-- TX A -->
-      <g class="wal-node" data-node="txa">
-        <rect x="20" y="48" width="200" height="82" rx="9" />
-        <text class="wal-node-title" x="120" y="74">TX A (Thread 41)</text>
-        <text class="wal-node-sub" data-status="txa" x="120" y="96">UPDATE id=42</text>
-        <text class="wal-node-meta" data-meta="txa" x="120" y="114">RUNNING (uncommitted)</text>
-      </g>
-
-      <!-- TX B -->
-      <g class="wal-node" data-node="txb">
-        <rect x="20" y="158" width="200" height="82" rx="9" />
-        <text class="wal-node-title" x="120" y="184">TX B (Thread 58)</text>
-        <text class="wal-node-sub" data-status="txb" x="120" y="206">idle</text>
-        <text class="wal-node-meta" data-meta="txb" x="120" y="224">ready</text>
-      </g>
-
-      <!-- Row Lock -->
-      <g class="wal-node" data-node="row">
-        <rect x="310" y="60" width="400" height="94" rx="9" />
-        <text class="wal-node-title" x="510" y="86">Row Lock · orders (PRIMARY id = 42)</text>
-        <text class="wal-node-sub" data-status="row" x="510" y="110">Holder: TX A (Exclusive X-Lock)</text>
-        <text class="wal-node-meta" data-meta="row" x="510" y="132">Waiters: none</text>
-      </g>
-
-      <!-- Wait Timer / Diagnostics -->
-      <g class="wal-node" data-node="timer">
-        <rect x="310" y="188" width="400" height="66" rx="9" />
-        <text class="wal-node-title" x="510" y="212">innodb_lock_wait_timeout (50s)</text>
-        <text class="wal-node-sub" data-status="timer" x="510" y="236">Wait elapsed: 0s / 50s</text>
-      </g>
-    </svg>
-  </div>
-
-  <div class="wal-inspector">
-    <div class="wal-explain">
-      <div class="wal-explain-step" data-explain-step></div>
-      <p class="wal-explain-text" data-explain-text></p>
-    </div>
-    <div class="wal-trace">
-      <div class="wal-trace-header">MariaDB / InnoDB Trace</div>
-      <pre class="wal-trace-code" data-trace-code></pre>
-    </div>
-  </div>
+<div class="wal-demo-top">
+<div class="wal-demo-title">
+<span class="wal-demo-badge">Interactive</span>
+<span>InnoDB Row Locks &amp; Lock Wait Timeout</span>
 </div>
-
+<div class="wal-demo-controls">
+<button type="button" class="wal-btn" data-action="prev">← Prev</button>
+<button type="button" class="wal-btn wal-btn-primary" data-action="play">▶ Play</button>
+<button type="button" class="wal-btn" data-action="next">Next →</button>
+<button type="button" class="wal-btn" data-action="reset">Reset</button>
+</div>
+</div>
+<div class="wal-steps-bar" role="tablist" aria-label="InnoDB lock wait steps">
+<button type="button" class="wal-step-pill is-active" data-goto="0">1. TX A Locks Row</button>
+<button type="button" class="wal-step-pill" data-goto="1">2. TX B Waits</button>
+<button type="button" class="wal-step-pill" data-goto="2">3. Timer Counts</button>
+<button type="button" class="wal-step-pill" data-goto="3">4. ERROR 1205</button>
+<button type="button" class="wal-step-pill" data-goto="4">5. Diagnose</button>
+</div>
+<div class="wal-stage">
+<svg class="wal-svg" viewBox="0 0 760 290" role="img" aria-label="MariaDB InnoDB row lock wait timeout diagram">
+<defs>
+<marker id="mdb-lock-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+<path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" />
+</marker>
+</defs>
+<!-- InnoDB Zone -->
+<rect class="wal-zone" x="280" y="18" width="460" height="252" rx="10" />
+<text class="wal-zone-label" x="296" y="38">INNODB LOCK MANAGER · TABLE orders</text>
+<!-- Edges -->
+<path class="wal-edge" data-edge="txa-row" d="M 222 88 L 306 108" marker-end="url(#mdb-lock-arrow)" />
+<path class="wal-edge" data-edge="txb-row" d="M 222 198 L 306 144" marker-end="url(#mdb-lock-arrow)" />
+<path class="wal-edge" data-edge="row-timer" d="M 510 156 L 510 186" marker-end="url(#mdb-lock-arrow)" />
+<!-- TX A -->
+<g class="wal-node" data-node="txa">
+<rect x="20" y="48" width="200" height="82" rx="9" />
+<text class="wal-node-title" x="120" y="74">TX A (Thread 41)</text>
+<text class="wal-node-sub" data-status="txa" x="120" y="96">UPDATE id=42</text>
+<text class="wal-node-meta" data-meta="txa" x="120" y="114">RUNNING (uncommitted)</text>
+</g>
+<!-- TX B -->
+<g class="wal-node" data-node="txb">
+<rect x="20" y="158" width="200" height="82" rx="9" />
+<text class="wal-node-title" x="120" y="184">TX B (Thread 58)</text>
+<text class="wal-node-sub" data-status="txb" x="120" y="206">idle</text>
+<text class="wal-node-meta" data-meta="txb" x="120" y="224">ready</text>
+</g>
+<!-- Row Lock -->
+<g class="wal-node" data-node="row">
+<rect x="310" y="60" width="400" height="94" rx="9" />
+<text class="wal-node-title" x="510" y="86">Row Lock · orders (PRIMARY id = 42)</text>
+<text class="wal-node-sub" data-status="row" x="510" y="110">Holder: TX A (Exclusive X-Lock)</text>
+<text class="wal-node-meta" data-meta="row" x="510" y="132">Waiters: none</text>
+</g>
+<!-- Wait Timer / Diagnostics -->
+<g class="wal-node" data-node="timer">
+<rect x="310" y="188" width="400" height="66" rx="9" />
+<text class="wal-node-title" x="510" y="212">innodb_lock_wait_timeout (50s)</text>
+<text class="wal-node-sub" data-status="timer" x="510" y="236">Wait elapsed: 0s / 50s</text>
+</g>
+</svg>
+</div>
+<div class="wal-inspector">
+<div class="wal-explain">
+<div class="wal-explain-step" data-explain-step></div>
+<p class="wal-explain-text" data-explain-text></p>
+</div>
+<div class="wal-trace">
+<div class="wal-trace-header">MariaDB / InnoDB Trace</div>
+<pre class="wal-trace-code" data-trace-code></pre>
+</div>
+</div>
+</div>
 <script>
 (function () {
-  var root = document.getElementById("mariadb-lock-demo");
-  if (!root) return;
-
-  var steps = [
-    {
-      label: "Step 1 of 5 · TX A acquires an Exclusive (X) row lock",
-      text: "TX A starts a transaction and updates row id=42 without committing yet. InnoDB holds an Exclusive (X) lock on the index record for id=42 until TX A runs COMMIT or ROLLBACK.",
-      trace: "TX A (id=41)> BEGIN;\nTX A (id=41)> UPDATE orders SET status='paid' WHERE id=42;\n-- TX A stays open (e.g. slow API call or forgotten COMMIT)",
-      activeNodes: ["txa", "row"],
-      dangerNodes: [],
-      activeEdges: ["txa-row"],
-      status: {
-        txa: ["UPDATE id=42", "HOLDS X-LOCK (open)"],
-        txb: ["idle", "ready"],
-        row: ["Holder: TX A (Exclusive X-Lock)", "Waiters: none"],
-        timer: ["Wait elapsed: 0s / 50s", ""]
-      }
-    },
-    {
-      label: "Step 2 of 5 · TX B tries to update the same row and blocks",
-      text: "TX B attempts to update id=42 and requests an Exclusive (X) lock. Because TX A holds a conflicting X-lock, InnoDB puts TX B into LOCK WAIT state.",
-      trace: "TX B (id=58)> UPDATE orders SET status='shipped' WHERE id=42;\n\nInnoDB: X-lock on id=42 held by TX A (41)\n-> TX B enters LOCK WAIT queue",
-      activeNodes: ["txb", "row"],
-      dangerNodes: [],
-      activeEdges: ["txb-row"],
-      status: {
-        txa: ["still open (idle)", "HOLDS X-LOCK"],
-        txb: ["LOCK WAIT on id=42", "blocked by Thread 41"],
-        row: ["Holder: TX A (Exclusive X-Lock)", "Waiter: TX B (requesting X-Lock)"],
-        timer: ["Wait elapsed: 2s / 50s", ""]
-      }
-    },
-    {
-      label: "Step 3 of 5 · TX A stays open; wait timer approaches limit",
-      text: "While TX A remains uncommitted, TX B's wait clock ticks toward innodb_lock_wait_timeout (default 50 seconds). Increasing the timeout only buys time — it does not fix a stuck blocker.",
-      trace: "Wait time: 35s / 50s...\nTX A (id=41): trx_state=RUNNING, trx_query=NULL (sleeping)\nTX B (id=58): trx_state=LOCK WAIT",
-      activeNodes: ["row", "timer"],
-      dangerNodes: ["txa"],
-      activeEdges: ["txa-row", "row-timer"],
-      status: {
-        txa: ["sleeping in TX!", "blocking for 35s"],
-        txb: ["LOCK WAIT (35s)", "waiting on Thread 41"],
-        row: ["Holder: TX A (Exclusive X-Lock)", "Waiter: TX B (35s waited)"],
-        timer: ["Wait elapsed: 35s / 50s...", ""]
-      }
-    },
-    {
-      label: "Step 4 of 5 · Timeout exceeded → ERROR 1205",
-      text: "At 50s, InnoDB aborts the waiting statement in TX B with ERROR 1205. Note: with default innodb_rollback_on_timeout=OFF, only that single statement rolls back, not TX B's entire transaction.",
-      trace: "ERROR 1205 (HY000):\n  Lock wait timeout exceeded; try restarting transaction\n\nTX B statement rolled back (TX A still holds lock!)",
-      activeNodes: [],
-      dangerNodes: ["txb", "timer", "txa"],
-      activeEdges: ["row-timer"],
-      status: {
-        txa: ["still holds X-lock", "uncommitted"],
-        txb: ["ERROR 1205!", "statement aborted"],
-        row: ["Holder: TX A (Exclusive X-Lock)", "Waiters: none (timed out)"],
-        timer: ["50s / 50s -> TIMEOUT!", ""]
-      }
-    },
-    {
-      label: "Step 5 of 5 · Diagnose blockers WHILE a lock wait is active",
-      text: "Run this query (requires PROCESS privilege) while a lock wait is happening — once a waiter times out, the INNODB_LOCK_WAITS row disappears. Then fix TX A's app logic, or KILL 41 to disconnect & roll back TX A.",
-      trace: "-- Run DURING an active lock wait (PROCESS privilege):\nSELECT r.trx_id waiting_trx, b.trx_mysql_thread_id blocker_pid,\n       b.trx_started, b.trx_query\nFROM information_schema.INNODB_LOCK_WAITS w\nJOIN information_schema.INNODB_TRX b ON b.trx_id = w.blocking_trx_id\nJOIN information_schema.INNODB_TRX r ON r.trx_id = w.requesting_trx_id;",
-      activeNodes: ["txa", "row"],
-      dangerNodes: [],
-      activeEdges: ["txa-row"],
-      status: {
-        txa: ["FOUND: Thread 41", "KILL 41 rolls back TX A"],
-        txb: ["unblocked once TX A ends", "retry transaction"],
-        row: ["Lock released on COMMIT/KILL", "healthy"],
-        timer: ["Inspect during wait; tune timeout if needed", ""]
-      }
-    }
-  ];
-
-  var current = 0;
-  var timer = null;
-  var pills = root.querySelectorAll(".wal-step-pill");
-  var nodes = root.querySelectorAll("[data-node]");
-  var edges = root.querySelectorAll("[data-edge]");
-  var playBtn = root.querySelector('[data-action="play"]');
-  var explainStep = root.querySelector("[data-explain-step]");
-  var explainText = root.querySelector("[data-explain-text]");
-  var traceCode = root.querySelector("[data-trace-code]");
-
-  function render(idx) {
-    current = (idx + steps.length) % steps.length;
-    var st = steps[current];
-    root.setAttribute("data-step", String(current));
-
-    pills.forEach(function (p, i) { p.classList.toggle("is-active", i === current); });
-    nodes.forEach(function (n) {
-      var id = n.getAttribute("data-node");
-      n.classList.toggle("is-active", st.activeNodes.indexOf(id) !== -1);
-      n.classList.toggle("is-danger", st.dangerNodes.indexOf(id) !== -1);
-    });
-    edges.forEach(function (e) {
-      e.classList.toggle("is-active", st.activeEdges.indexOf(e.getAttribute("data-edge")) !== -1);
-    });
-
-    Object.keys(st.status).forEach(function (k) {
-      var s = root.querySelector('[data-status="' + k + '"]');
-      var m = root.querySelector('[data-meta="' + k + '"]');
-      if (s) s.textContent = st.status[k][0];
-      if (m) m.textContent = st.status[k][1];
-    });
-
-    explainStep.textContent = st.label;
-    explainText.textContent = st.text;
-    traceCode.textContent = st.trace;
-  }
-
-  function stopPlay() {
-    if (timer) { clearInterval(timer); timer = null; }
-    if (playBtn) playBtn.textContent = "▶ Play";
-  }
-
-  root.addEventListener("click", function (e) {
-    var btn = e.target.closest("button");
-    if (!btn) return;
-    var action = btn.getAttribute("data-action");
-    var gotoStep = btn.getAttribute("data-goto");
-
-    if (action === "prev") { stopPlay(); render(current - 1); }
-    else if (action === "next") { stopPlay(); render(current + 1); }
-    else if (action === "reset") { stopPlay(); render(0); }
-    else if (action === "play") {
-      if (timer) { stopPlay(); }
-      else {
-        if (current === steps.length - 1) render(0);
-        playBtn.textContent = "⏸ Pause";
-        timer = setInterval(function () {
-          if (current === steps.length - 1) { stopPlay(); return; }
-          render(current + 1);
-        }, 2800);
-      }
-    } else if (gotoStep !== null) {
-      stopPlay();
-      render(parseInt(gotoStep, 10));
-    }
-  });
-
-  render(0);
+var root = document.getElementById("mariadb-lock-demo");
+if (!root) return;
+var steps = [
+{
+label: "Step 1 of 5 · TX A acquires an Exclusive (X) row lock",
+text: "TX A starts a transaction and updates row id=42 without committing yet. InnoDB holds an Exclusive (X) lock on the index record for id=42 until TX A runs COMMIT or ROLLBACK.",
+trace: "TX A (id=41)> BEGIN;\nTX A (id=41)> UPDATE orders SET status='paid' WHERE id=42;\n-- TX A stays open (e.g. slow API call or forgotten COMMIT)",
+activeNodes: ["txa", "row"],
+dangerNodes: [],
+activeEdges: ["txa-row"],
+status: {
+txa: ["UPDATE id=42", "HOLDS X-LOCK (open)"],
+txb: ["idle", "ready"],
+row: ["Holder: TX A (Exclusive X-Lock)", "Waiters: none"],
+timer: ["Wait elapsed: 0s / 50s", ""]
+}
+},
+{
+label: "Step 2 of 5 · TX B tries to update the same row and blocks",
+text: "TX B attempts to update id=42 and requests an Exclusive (X) lock. Because TX A holds a conflicting X-lock, InnoDB puts TX B into LOCK WAIT state.",
+trace: "TX B (id=58)> UPDATE orders SET status='shipped' WHERE id=42;\n\nInnoDB: X-lock on id=42 held by TX A (41)\n-> TX B enters LOCK WAIT queue",
+activeNodes: ["txb", "row"],
+dangerNodes: [],
+activeEdges: ["txb-row"],
+status: {
+txa: ["still open (idle)", "HOLDS X-LOCK"],
+txb: ["LOCK WAIT on id=42", "blocked by Thread 41"],
+row: ["Holder: TX A (Exclusive X-Lock)", "Waiter: TX B (requesting X-Lock)"],
+timer: ["Wait elapsed: 2s / 50s", ""]
+}
+},
+{
+label: "Step 3 of 5 · TX A stays open; wait timer approaches limit",
+text: "While TX A remains uncommitted, TX B's wait clock ticks toward innodb_lock_wait_timeout (default 50 seconds). Increasing the timeout only buys time — it does not fix a stuck blocker.",
+trace: "Wait time: 35s / 50s...\nTX A (id=41): trx_state=RUNNING, trx_query=NULL (sleeping)\nTX B (id=58): trx_state=LOCK WAIT",
+activeNodes: ["row", "timer"],
+dangerNodes: ["txa"],
+activeEdges: ["txa-row", "row-timer"],
+status: {
+txa: ["sleeping in TX!", "blocking for 35s"],
+txb: ["LOCK WAIT (35s)", "waiting on Thread 41"],
+row: ["Holder: TX A (Exclusive X-Lock)", "Waiter: TX B (35s waited)"],
+timer: ["Wait elapsed: 35s / 50s...", ""]
+}
+},
+{
+label: "Step 4 of 5 · Timeout exceeded → ERROR 1205",
+text: "At 50s, InnoDB aborts the waiting statement in TX B with ERROR 1205. Note: with default innodb_rollback_on_timeout=OFF, only that single statement rolls back, not TX B's entire transaction.",
+trace: "ERROR 1205 (HY000):\n  Lock wait timeout exceeded; try restarting transaction\n\nTX B statement rolled back (TX A still holds lock!)",
+activeNodes: [],
+dangerNodes: ["txb", "timer", "txa"],
+activeEdges: ["row-timer"],
+status: {
+txa: ["still holds X-lock", "uncommitted"],
+txb: ["ERROR 1205!", "statement aborted"],
+row: ["Holder: TX A (Exclusive X-Lock)", "Waiters: none (timed out)"],
+timer: ["50s / 50s -> TIMEOUT!", ""]
+}
+},
+{
+label: "Step 5 of 5 · Diagnose blockers WHILE a lock wait is active",
+text: "Run this query (requires PROCESS privilege) while a lock wait is happening — once a waiter times out, the INNODB_LOCK_WAITS row disappears. Then fix TX A's app logic, or KILL 41 to disconnect & roll back TX A.",
+trace: "-- Run DURING an active lock wait (PROCESS privilege):\nSELECT r.trx_id waiting_trx, b.trx_mysql_thread_id blocker_pid,\n       b.trx_started, b.trx_query\nFROM information_schema.INNODB_LOCK_WAITS w\nJOIN information_schema.INNODB_TRX b ON b.trx_id = w.blocking_trx_id\nJOIN information_schema.INNODB_TRX r ON r.trx_id = w.requesting_trx_id;",
+activeNodes: ["txa", "row"],
+dangerNodes: [],
+activeEdges: ["txa-row"],
+status: {
+txa: ["FOUND: Thread 41", "KILL 41 rolls back TX A"],
+txb: ["unblocked once TX A ends", "retry transaction"],
+row: ["Lock released on COMMIT/KILL", "healthy"],
+timer: ["Inspect during wait; tune timeout if needed", ""]
+}
+}
+];
+var current = 0;
+var timer = null;
+var pills = root.querySelectorAll(".wal-step-pill");
+var nodes = root.querySelectorAll("[data-node]");
+var edges = root.querySelectorAll("[data-edge]");
+var playBtn = root.querySelector('[data-action="play"]');
+var explainStep = root.querySelector("[data-explain-step]");
+var explainText = root.querySelector("[data-explain-text]");
+var traceCode = root.querySelector("[data-trace-code]");
+function render(idx) {
+current = (idx + steps.length) % steps.length;
+var st = steps[current];
+root.setAttribute("data-step", String(current));
+pills.forEach(function (p, i) { p.classList.toggle("is-active", i === current); });
+nodes.forEach(function (n) {
+var id = n.getAttribute("data-node");
+n.classList.toggle("is-active", st.activeNodes.indexOf(id) !== -1);
+n.classList.toggle("is-danger", st.dangerNodes.indexOf(id) !== -1);
+});
+edges.forEach(function (e) {
+e.classList.toggle("is-active", st.activeEdges.indexOf(e.getAttribute("data-edge")) !== -1);
+});
+Object.keys(st.status).forEach(function (k) {
+var s = root.querySelector('[data-status="' + k + '"]');
+var m = root.querySelector('[data-meta="' + k + '"]');
+if (s) s.textContent = st.status[k][0];
+if (m) m.textContent = st.status[k][1];
+});
+explainStep.textContent = st.label;
+explainText.textContent = st.text;
+traceCode.textContent = st.trace;
+}
+function stopPlay() {
+if (timer) { clearInterval(timer); timer = null; }
+if (playBtn) playBtn.textContent = "▶ Play";
+}
+root.addEventListener("click", function (e) {
+var btn = e.target.closest("button");
+if (!btn) return;
+var action = btn.getAttribute("data-action");
+var gotoStep = btn.getAttribute("data-goto");
+if (action === "prev") { stopPlay(); render(current - 1); }
+else if (action === "next") { stopPlay(); render(current + 1); }
+else if (action === "reset") { stopPlay(); render(0); }
+else if (action === "play") {
+if (timer) { stopPlay(); }
+else {
+if (current === steps.length - 1) render(0);
+playBtn.textContent = "⏸ Pause";
+timer = setInterval(function () {
+if (current === steps.length - 1) { stopPlay(); return; }
+render(current + 1);
+}, 2800);
+}
+} else if (gotoStep !== null) {
+stopPlay();
+render(parseInt(gotoStep, 10));
+}
+});
+render(0);
 })();
 </script>
 {% endcomponent mariadb_lock_demo %}
